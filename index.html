@@ -1063,6 +1063,8 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 @media (max-width:1479px) and (min-width:1180px){ .cats .cat svg.i{display:none} .cats .cat{padding:0 11px} }
 @media (max-width:760px){ .tb-hist{display:contents} }
 .tsearch.open{background:var(--glass-strong)!important;-webkit-backdrop-filter:blur(28px) saturate(180%);backdrop-filter:blur(28px) saturate(180%);box-shadow:var(--pop-shadow),inset 0 0 0 .5px var(--glass-edge)}.tsearch.open:focus-within{box-shadow:var(--pop-shadow),0 0 0 3px var(--accent-soft),inset 0 0 0 1px var(--accent)}
+.dtab.dt-shift{transition:transform .2s cubic-bezier(.2,.9,.3,1)}.dtab.dt-drag{z-index:5;cursor:grabbing;transition:none;box-shadow:0 6px 18px rgba(0,0,0,.18),var(--pill-shadow);background:var(--pill)}#tabList.dt-dragging{cursor:grabbing}#tabList.dt-dragging .dtab{user-select:none}
+.tool.prim{color:var(--accent)}.tool.prim .tl{font-weight:650}
 </style>
 </head>
 <body>
@@ -1196,6 +1198,6 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 <input type="file" id="fileAdd" accept="application/pdf,.pdf,image/*" multiple hidden>
 <div id="layer"></div>
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=28"></script>
+<script type="module" src="app.js?v=29"></script>
 </body>
 </html>

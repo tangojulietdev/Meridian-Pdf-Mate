@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.22.0';
+const VERSION = '3.22.1';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -19,6 +19,7 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 
 /* ---------- Icons (SF-style strokes) ---------- */
 const IC = {
+  chevl: '<path d="M15 6l-6 6 6 6"/>',
   fi_ship: '<path d="M3 15l2 5h14l2-5z"/><path d="M6 15V9h12v6M12 9V4M9 6h6"/>',
   fi_anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13a7 7 0 0 0 14 0M8 11h8"/>',
   fi_compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
@@ -3328,7 +3329,7 @@ const CATS = [
   ['forms', 'Forms', 'form', ['t:select', '|', 'f:text', 'f:multi', 'f:check', 'f:radio', 'f:drop', 'f:date', 'f:sign', '|', 'a:fdetect', 'a:fexisting', 'a:ftry', '|', 'a:forms']],
   ['fill', 'Fill & Sign', 'sign', ['t:select', '|', 'a:forms', 't:text', 't:tick', 't:cross', 'a:date', '|', 'a:sigs', 'g:sign', 'a:templates', '|', 'a:dsign', 'a:dids', 'a:dcheck']],
   ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', 'a:sview', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', 'a:split', '|', 'a:pnum', 'a:wm']],
-  ['design', 'Design', 'design', ['a:design', 'a:dslib', 'a:dsnew', '|', 'a:dstpl', 'a:dscal', 'a:dsphotos', 'a:dslayouts', 'a:dsstyles', 'a:dstext', 'a:dsgfx', 'a:dsbg', '|', 'a:dspreview', 'a:dscheck', 'a:dsexport', 'a:dswin']],
+  ['design', 'Design', 'design', ['a:design', '|', 'a:dsnew', 'a:dstpl', 'a:dscal', '|', 'a:dslib']],
   ['tools', 'Tools', 'lock', ['t:measure', 't:area', '|', 't:redact', 'a:protect', 'a:clean', '|', 'a:ocr', 'a:compare', '|', 'a:word', 'a:export', 'a:print', 'a:props']]
 ];
 const TOOL_SHORT = { measure: 'Measure', area: 'Area', cloud: 'Cloud', select: 'Select', hand: 'Hand', text: 'Add text', tbox: 'Text box', edittext: 'Edit text', objedit: 'Edit objects', note: 'Note', hl: 'Box highlight', white: 'Whiteout', redact: 'Redact', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', arrow: 'Arrow', darrow: 'Double arrow', shape: 'Shape', pen: 'Pen', eraser: 'Eraser', lasso: 'Lasso', tick: 'Tick', cross: 'Cross', crop: 'Crop', field: 'Form field' };
@@ -3359,8 +3360,8 @@ const RIB_ACT = {
   nav: ['Navigator', 'navmap', 'Navigator: a small map of the page when zoomed in', () => toggleNav(), true],
   paper: ['Paper', 'grid', 'Lined, grid, dots and other paper for blank pages, and the default for new ones', () => paperMenu($('#tools [data-act="paper"]'))],
   undo: ['Undo', 'undo', 'Undo (Ctrl+Z)', () => undo()], redo: ['Redo', 'redo', 'Redo (Ctrl+Shift+Z)', () => redo()],
-  dslib: ['Designs', 'grid', 'All your albums, calendars, posters and slides', () => openDesign({ action: 'library' })],
-  dstpl: ['Templates', 'form', '90 ready-made pages: school, college, portfolio, business, invitations, cards, posters, menus, social posts, slides and ship templates', () => openDesign({ tab: 'templates' })],
+  dslib: ['My designs', 'grid', 'All your albums, calendars, posters, CVs and slides', () => openDesign({ action: 'library' })],
+  dstpl: ['Templates', 'form', '300 ready-made pages: CVs, posters, invitations, wedding, social posts, planners, menus, cards, certificates, slides and ship templates', () => openDesign({ tab: 'templates' })],
   dscal: ['Calendar', 'goto', 'Make a 12 month calendar with your photos, birthdays and port calls', () => openDesign({ action: 'calendar' })],
   dspreview: ['Preview', 'reading', 'Flip through the design as a book or play it as a slideshow', () => openDesign({ action: 'preview' })],
   dscheck: ['Check', 'check', 'Check before printing: empty frames, blurry photos, unfilled text', () => openDesign({ action: 'check' }), true],
@@ -3417,7 +3418,7 @@ function buildTools() {
     else if (kind === 'f') { const d = FIELD_KINDS.find((x) => x[0] === k); html += `<button class="tool" data-fkind="${k}" aria-pressed="${S.tool === 'field' && S.fieldKind === k}" aria-label="${d[1]}" data-tip="${d[1]} field: ${d[3]}">${icon(d[2])}<span class="tl">${d[1]}</span></button>`; }
     else if (kind === 'g' && k === 'shapes') html += `<button class="tool grp shapesbtn" data-group="shapes" aria-haspopup="dialog" aria-pressed="${SHAPE_TOOLS.has(S.tool)}" aria-label="Shapes" data-tip="Insert shapes: lines, arrows, stars, callouts, flowchart and more">${icon('shapes')}<span class="tl">Shapes</span>${CHEV}</button>`;
     else if (kind === 'g') html += `<button class="tool grp" data-group="sign" aria-haspopup="menu" aria-label="Stamps" data-tip="Stamps, signatures and images">${icon('stamp')}<span class="tl">Stamps</span>${CHEV}</button>`;
-    else { const a = RIB_ACT[k]; if (a) html += `<button class="tool act${a[4] ? ' minor' : ''}" data-act="${k}" aria-label="${a[0]}" data-tip="${a[2]}">${icon(a[1])}<span class="tl">${a[0]}</span></button>`; }
+    else { const a = RIB_ACT[k]; if (a) html += `<button class="tool act${a[4] ? ' minor' : ''}${k === 'design' ? ' prim' : ''}" data-act="${k}" aria-label="${a[0]}" data-tip="${a[2]}">${icon(a[1])}<span class="tl">${a[0]}</span></button>`; }
   }
   $('#tools').innerHTML = html;
   $$('#cats button.cat').forEach((b) => b.setAttribute('aria-selected', b.dataset.cat === S.cat));
@@ -5866,8 +5867,57 @@ $('#zoomLbl').addEventListener('click', (e) => {
 $('#btnOpen').addEventListener('click', () => $('#fileOpen').click());
 $('#tabNew').addEventListener('click', () => $('#fileOpen').click());
 $('#tabList').addEventListener('click', (e) => { const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); closeTab(+x.dataset.x); return; } const t = e.target.closest('.dtab'); if (t) switchTab(+t.dataset.k); });
+
+/* Document tabs: drag, menu or Ctrl+Shift+Arrow to reorder */
+function moveTab(from, to) {
+  if (from === to || !WS.list[from] || to < 0 || to >= WS.list.length) return;
+  saveTab(); const cur = WS.list[WS.active]; const [t] = WS.list.splice(from, 1); WS.list.splice(to, 0, t);
+  WS.active = WS.list.indexOf(cur); renderTabs(); clearTimeout(saveT); saveSession();
+}
+function closeOtherTabs(k) {
+  const keep = WS.list[k]; const others = WS.list.filter((t) => t !== keep);
+  const go = () => { saveTab(); WS.list = [keep]; WS.active = -1; loadTab(0); releaseUnused(); scheduleSave(); };
+  if (others.some((t) => (t === WS.list[WS.active] ? S.dirty : t.dirty))) confirmSheet('Close other tabs?', 'Some of them have changes that are not saved.', 'Close others', go); else go();
+}
+$('#tabList').addEventListener('contextmenu', (e) => {
+  const t = e.target.closest('.dtab'); if (!t) return; e.preventDefault(); const k = +t.dataset.k, n = WS.list.length;
+  openMenu(t, [
+    { label: 'Move left', icon: 'chevl', disabled: k === 0, run: () => moveTab(k, k - 1) }, { label: 'Move right', icon: 'chevr', disabled: k === n - 1, run: () => moveTab(k, k + 1) },
+    { label: 'Move to start', icon: 'up', disabled: k === 0, run: () => moveTab(k, 0) }, { label: 'Move to end', icon: 'down', disabled: k === n - 1, run: () => moveTab(k, n - 1) },
+    '-', { label: 'Close', icon: 'close', run: () => closeTab(k) }, { label: 'Close other tabs', icon: 'close', disabled: n < 2, run: () => closeOtherTabs(k) }
+  ], { x: e.clientX, y: e.clientY });
+});
+{
+  let drag = null, holdT = 0, swallow = false;
+  const list = $('#tabList');
+  const end = (commit) => {
+    clearTimeout(holdT); if (!drag) return; const d = drag; drag = null;
+    if (d.on) { d.tabs.forEach((x) => { x.style.transform = ''; x.classList.remove('dt-shift'); }); d.el.classList.remove('dt-drag'); list.classList.remove('dt-dragging'); if (commit && d.to !== d.from) moveTab(d.from, d.to); swallow = true; setTimeout(() => { swallow = false; }, 0); }
+  };
+  const start = (d) => { d.on = true; d.el.classList.add('dt-drag'); list.classList.add('dt-dragging'); d.tabs.forEach((x) => { if (x !== d.el) x.classList.add('dt-shift'); }); try { d.el.setPointerCapture(d.pid); } catch (e) {} };
+  list.addEventListener('pointerdown', (e) => {
+    const t = e.target.closest('.dtab'); if (!t || e.target.closest('[data-x]') || e.button !== 0 || WS.list.length < 2) return;
+    const tabs = $$('.dtab', list); const rects = tabs.map((x) => x.getBoundingClientRect());
+    drag = { el: t, pid: e.pointerId, x0: e.clientX, y0: e.clientY, from: +t.dataset.k, to: +t.dataset.k, tabs, rects, on: false, touch: e.pointerType !== 'mouse' };
+    if (drag.touch) holdT = setTimeout(() => { if (drag && !drag.on) { start(drag); if (navigator.vibrate) navigator.vibrate(12); } }, 320);
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pid) return; const dx = e.clientX - drag.x0;
+    if (!drag.on) { if (drag.touch) { if (Math.abs(dx) > 8 || Math.abs(e.clientY - drag.y0) > 8) { clearTimeout(holdT); drag = null; } return; } if (Math.abs(dx) < 6) return; start(drag); }
+    e.preventDefault(); const { el, from, rects, tabs } = drag; const w = rects[from].width + 4;
+    const lo = rects[0].left - rects[from].left, hi = rects[rects.length - 1].right - rects[from].right;
+    const mdx = clamp(dx, lo, hi); el.style.transform = `translateX(${mdx}px)`;
+    const cx = rects[from].left + rects[from].width / 2 + mdx; let to = from;
+    const half = rects[from].width / 2; rects.forEach((r, i) => { if (i < from && cx - half < r.left + r.width * 0.5) to = Math.min(to, i); if (i > from && cx + half > r.right - r.width * 0.5) to = Math.max(to, i); });
+    drag.to = to; tabs.forEach((x, i) => { if (i === from) return; x.style.transform = i >= to && i < from ? `translateX(${w}px)` : i <= to && i > from ? `translateX(${-w}px)` : ''; });
+  });
+  list.addEventListener('pointerup', (e) => { if (drag && e.pointerId === drag.pid) end(true); });
+  list.addEventListener('pointercancel', () => end(false));
+  list.addEventListener('click', (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
+  addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) end(false); });
+}
 $('#tabList').addEventListener('auxclick', (e) => { const t = e.target.closest('.dtab'); if (t && e.button === 1) { e.preventDefault(); closeTab(+t.dataset.k); } });
-$('#tabList').addEventListener('keydown', (e) => { const t = e.target.closest('.dtab'); if (!t) return; const k = +t.dataset.k; if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = (k + (e.key === 'ArrowRight' ? 1 : -1) + WS.list.length) % WS.list.length; switchTab(n); const el = $(`#tabList .dtab[data-k="${n}"]`); if (el) el.focus(); } else if (e.key === 'Delete') closeTab(k); });
+$('#tabList').addEventListener('keydown', (e) => { const t = e.target.closest('.dtab'); if (!t) return; const k = +t.dataset.k; if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const to = clamp(k + (e.key === 'ArrowRight' ? 1 : -1), 0, WS.list.length - 1); moveTab(k, to); const el = $(`#tabList .dtab[data-k="${to}"]`); if (el) el.focus(); return; } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = (k + (e.key === 'ArrowRight' ? 1 : -1) + WS.list.length) % WS.list.length; switchTab(n); const el = $(`#tabList .dtab[data-k="${n}"]`); if (el) el.focus(); } else if (e.key === 'Delete') closeTab(k); });
 $('#fileAdd').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; addFiles(f, S.pages.length ? S.current + 1 : 0); });
 $('#btnSave').addEventListener('click', openSave);
 $('#btnPrint').addEventListener('click', openPrint);
