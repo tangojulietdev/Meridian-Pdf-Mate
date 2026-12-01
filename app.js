@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.26.0';
+const VERSION = '3.27.0';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -2245,6 +2245,7 @@ async function drawXfa(p, el, lay, doc) {
     const pg = await doc.pdf.getPage(p.index + 1); const html = await pg.getXfa(); if (el._xt !== tok || !html) return;
     const div = document.createElement('div'); div.className = 'xfaLayer'; lay.innerHTML = ''; lay.appendChild(div);
     pdfjsLib.XfaLayer.render({ viewport: pg.getViewport({ scale: S.zoom }).clone({ dontFlip: true }), div, xfaHtml: html, annotationStorage: xfaStore(doc), linkService: XFA_LINKS, intent: 'display' });
+    div.addEventListener('click', (e) => xfaClick(e, doc));
   } catch (e) { console.warn('xfa page', e); }
 }
 async function printXfa(doc) {
@@ -2261,6 +2262,84 @@ async function printXfa(doc) {
     t.remove(); await new Promise((r) => setTimeout(r, 300)); f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000);
   } catch (e) { t.remove(); console.error(e); toast('Could not print this form', { err: true }); }
 }
+// Repeating rows (Add / Remove buttons). Adobe runs the button's script; we read what it does and change the form data instead.
+function xfaXml(ld, part) {
+  const af = ld.catalog.lookup(PL.PDFName.of('AcroForm')); const x = af && af.lookup(PL.PDFName.of('XFA')); if (!(x instanceof PL.PDFArray)) return null;
+  for (let i = 0; i + 1 < x.size(); i += 2) { const k = x.lookup(i); if ((k.decodeText ? k.decodeText() : String(k)) === part) { const ref = x.get(i + 1); const st = ld.context.lookup(ref); return { ref, text: new TextDecoder().decode(st instanceof PL.PDFRawStream ? PL.decodePDFRawStream(st).decode() : st.getContents()) }; } }
+  return null;
+}
+async function xfaButtons(doc) {
+  if (doc._xb) return doc._xb; const map = new Map(); doc._xb = map;
+  try {
+    const ld = await PL.PDFDocument.load(doc.bytes, { ignoreEncryption: true, updateMetadata: false }); const t = xfaXml(ld, 'template'); if (!t) return map;
+    const dom = new DOMParser().parseFromString(t.text, 'application/xml');
+    const kid = (el, tag) => [...el.children].find((c) => c.localName === tag);
+    const rowData = (table, row) => {
+      for (const sf of dom.getElementsByTagNameNS('*', 'subform')) {
+        if (sf.getAttribute('name') !== row || !sf.parentElement || sf.parentElement.getAttribute('name') !== table) continue;
+        const b = kid(sf, 'bind'), o = kid(sf, 'occur'); const mx = o ? +(o.getAttribute('max') || 1) : 1;
+        if (b && b.getAttribute('match') === 'none') return null;
+        if (b && b.getAttribute('match') === 'dataRef') { const segs = (b.getAttribute('ref') || '').replace(/^\$(record)?\.?/, '').split('.').map((x) => x.replace(/\[.*\]$/, '')).filter(Boolean); if (!segs.length) return null; return { rec: segs.pop(), parent: segs.pop() || '', occurMax: mx }; }
+        return { rec: row, parent: table, occurMax: mx };
+      }
+      return null;
+    };
+    for (const fe of dom.getElementsByTagNameNS('*', 'field')) {
+      const nm = fe.getAttribute('name'); if (!nm) continue;
+      const ev = [...fe.getElementsByTagNameNS('*', 'event')].find((e) => e.getAttribute('activity') === 'click'); if (!ev) continue;
+      const js = ev.textContent.replace(/\/\/[^\n]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      const m = js.match(/([\w$]+)\.([\w$]+)\.instanceManager\.(addInstance|removeInstance)|resolveNodes?\(\s*["'][^"']*?([\w$]+)\.([\w$]+)(?:\[[^\]]*\])?["']\s*\)\.instanceManager\.(addInstance|removeInstance)|([\w$]+)\._([\w$]+)\.(addInstance|removeInstance)/);
+      if (!m) continue; const table = m[1] || m[4] || m[7], row = m[2] || m[5] || m[8];
+      const rem = /removeInstance\s*\(\s*this\.parent\.index|removeInstance\s*\(\s*this\.parent\.parent\.index/.test(js); const add = !rem && /addInstance/.test(js) && !/for\s*\(/.test(js);
+      const lim = js.match(/<\s*(\d+)\s*\)/);
+      if (rem || add) { const rd = rowData(table, row); if (!map.has(nm)) map.set(nm, []); map.get(nm).push({ op: rem ? 'remove' : 'add', table, row, data: rd, max: Math.min(lim ? +lim[1] : Infinity, rd && rd.occurMax > 0 ? rd.occurMax : Infinity) }); }
+    }
+  } catch (e) { console.warn('xfa buttons', e); }
+  return map;
+}
+async function xfaRowIndex(doc, rowId, table, row) {
+  let n = 0, found = -1;
+  const walk = (node, inT) => { if (!node || found >= 0) return; const a = node.attributes || {}; const t = inT || a.xfaName === table; if (t && a.xfaName === row) { if (String(a.id) === rowId) { found = n; return; } n++; return; } for (const c of node.children || []) walk(c, t); };
+  for (let i = 1; i <= doc.pdf.numPages && found < 0; i++) walk(await (await doc.pdf.getPage(i)).getXfa(), false);
+  return found;
+}
+async function xfaClick(e, doc) {
+  const btn = e.target.closest('button'); if (!btn) return; const fe = btn.closest('[xfaname]'); if (!fe) return;
+  const list = (await xfaButtons(doc)).get(fe.getAttribute('xfaname')) || []; let info = null;
+  // The same button name can sit in several tables: take the script whose table is closest to the button
+  for (let a = fe; a && !info; a = a.parentElement) { info = list.find((c) => (c.op === 'remove' ? a.matches(`[xfaname="${CSS.escape(c.row)}"]`) && a.parentElement.closest(`[xfaname="${CSS.escape(c.table)}"]`) : (a.matches(`[xfaname="${CSS.escape(c.table)}"]`) || a.querySelector(`[xfaname="${CSS.escape(c.table)}"]`)))) || null; if (a.classList.contains('xfaLayer')) break; }
+  if (!info && list.length === 1) info = list[0];
+  if (!info) { toast('This button runs a script inside the form. Scripts work in Adobe Reader only.', { ms: 3500 }); return; }
+  e.preventDefault(); let idx = -1;
+  if (info.op === 'remove') { const r = btn.closest(`[xfaname="${CSS.escape(info.row)}"]`); if (!r) return; idx = await xfaRowIndex(doc, r.getAttribute('data-element-id'), info.table, info.row); if (idx < 0) return; }
+  const t = toast(info.op === 'add' ? 'Adding a row' : 'Removing the row', { spin: true, sticky: true });
+  try {
+    const saved = await xfaBytes(doc); const ld = await PL.PDFDocument.load(saved, { updateMetadata: false });
+    const ds = xfaXml(ld, 'datasets'); if (!ds) throw new Error('no data');
+    const dom = new DOMParser().parseFromString(ds.text, 'application/xml');
+    const rd = info.data; if (!rd) throw new Error('rows not linked to data');
+    const droot = [...dom.getElementsByTagName('*')].find((n) => n.localName === 'data' && /xfa-data/.test(n.namespaceURI || '')) || dom.documentElement; const all = [...droot.getElementsByTagName('*')]; let rows = all.filter((n) => n.localName === rd.rec && (!rd.parent || (n.parentElement && n.parentElement.localName === rd.parent)));
+    const tbl = rows.length ? rows[0].parentElement : all.find((n) => n.localName === (rd.parent || info.table)); if (!tbl) throw new Error('table not found in data');
+    if (info.op === 'add') {
+      if (isFinite(info.max) && rows.length >= info.max) { t.remove(); toast(`This table allows at most ${info.max} rows`); return; }
+      const blank = (n) => { for (const c of [...n.childNodes]) { if (c.nodeType === 3) c.nodeValue = ''; else if (c.nodeType === 1) blank(c); } return n; };
+      if (rows.length) { const nr = blank(rows[rows.length - 1].cloneNode(true)); rows[rows.length - 1].after(nr); }
+      else { for (let k = 0; k < 2; k++) tbl.appendChild(dom.createElementNS(tbl.namespaceURI, rd.rec)); }
+    } else {
+      if (rows.length <= 1) { t.remove(); toast('The table needs at least one row. Clear it instead.'); return; }
+      rows[idx] && rows[idx].remove();
+    }
+    ld.context.assign(ds.ref, ld.context.flateStream(new TextEncoder().encode(new XMLSerializer().serializeToString(dom))));
+    ld.catalog.delete(PL.PDFName.of('Perms'));
+    doc.bytes = await ld.save({ useObjectStreams: true, updateFieldAppearances: false }); doc.values[XFK] = {}; stored.delete(doc.id);
+    const keepScroll = viewer.scrollTop; await reopenPdf(doc, doc.pdf);
+    const at = S.pages.findIndex((p) => p.docId === doc.id); const fresh = [];
+    for (let i = 0; i < doc.pdf.numPages; i++) { const pg = await doc.pdf.getPage(i + 1); fresh.push({ id: uid('p'), kind: 'pdf', docId: doc.id, index: i, view: pg.view.slice(), baseRot: 0, rot: 0, annots: [] }); }
+    S.pages = S.pages.filter((p) => p.docId !== doc.id); S.pages.splice(Math.max(0, at), 0, ...fresh);
+    renderAll(); viewer.scrollTop = keepScroll; resetHistory(); setDirty(true); scheduleSave(); updateChrome(); t.remove(); toast(info.op === 'add' ? 'Row added' : 'Row removed', { ms: 1400 });
+  } catch (err) { t.remove(); console.error(err); toast('Could not change the rows in this form', { err: true }); }
+}
+const xfaBytes = async (d) => (d.pdf.annotationStorage.size ? d.pdf.saveDocument() : d.pdf.getData());
 const xfaDocOf = (list) => { const d = list.length && list[0].kind === 'pdf' && S.docs.get(list[0].docId); return d && d.xfaDyn ? d : null; };
 function drawForm(p, el = pageEl(p.id)) {
   if (!el) return; const lay = el.querySelector('.formlayer'); lay.innerHTML = '';
@@ -4983,7 +5062,7 @@ async function buildPdf(list, onProgress, opts = {}) {
   if (list.some((p) => p.kind === 'pdf' && (S.docs.get(p.docId) || {}).xfaDyn)) {
     const d = xfaDocOf(list); const whole = d && list.length === d.pdf.numPages && list.every((p, i) => p.docId === d.id && p.index === i);
     if (!whole) throw new Error('This is a dynamic Adobe form. It can only be saved whole, as one file, without page changes.');
-    return await d.pdf.saveDocument();
+    return await xfaBytes(d);
   }
   const out = await PL.PDFDocument.create();
   out.setProducer('Meridian PDF Mate by Tango Juliet Dev'); out.setCreator('Meridian PDF Mate');
