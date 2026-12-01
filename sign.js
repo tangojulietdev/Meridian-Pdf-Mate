@@ -152,7 +152,9 @@ function hexText(raw) {
   if (raw.charCodeAt(0) === 0xfe && raw.charCodeAt(1) === 0xff) { let t = ''; for (let i = 2; i + 1 < raw.length; i += 2) t += String.fromCharCode((raw.charCodeAt(i) << 8) | raw.charCodeAt(i + 1)); return t; }
   return raw;
 }
-export function hasSignatures(bytes) { const n = Math.min(bytes.length, 64 * 1024 * 1024); const s = new TextDecoder('latin1').decode(bytes.subarray(0, n)); return /\/ByteRange\s*\[/.test(s); }
+// Adobe Reader extensions (UR3) only unlock features. They are not a signature on the content.
+function isUsageRights(s, at, b, c) { const near = s.slice(Math.max(0, Math.min(at, b) - 2500), Math.min(at, b)) + s.slice(Math.max(at, c), Math.max(at, c) + 2500); return /\/TransformMethod\s*\/UR3?\b/.test(near) && !/\/TransformMethod\s*\/(DocMDP|FieldMDP)/.test(near); }
+export function hasSignatures(bytes) { const n = Math.min(bytes.length, 64 * 1024 * 1024); const s = new TextDecoder('latin1').decode(bytes.subarray(0, n)); const re = /\/ByteRange\s*\[\s*\d+\s+(\d+)\s+(\d+)/g; let m; while ((m = re.exec(s))) if (!isUsageRights(s, m.index, +m[1], +m[2])) return true; return false; }
 
 export async function verifyPdf(bytes) {
   await loadForge();
@@ -160,6 +162,7 @@ export async function verifyPdf(bytes) {
   const re = /\/ByteRange\s*\[\s*(\d+)\s+(\d+)\s+(\d+)\s+(\d+)\s*\]/g; let m;
   while ((m = re.exec(s))) {
     const [a, b, c, d] = m.slice(1, 5).map(Number);
+    if (isUsageRights(s, m.index, b, c)) continue;
     const r = { valid: false, intact: false, whole: c + d === bytes.length, name: '', reason: '', location: '', when: null, issuer: '', selfSigned: false, error: '' };
     const near = s.slice(Math.max(0, Math.min(m.index, b) - 3000), Math.min(m.index, b)) + ' ' + s.slice(Math.max(m.index, c), Math.max(m.index, c) + 3000);
     const g = (k) => { const x = near.match(new RegExp('/' + k + '\\s*(<[0-9A-Fa-f\\s]*>|\\((?:\\\\.|[^\\\\)])*\\))')); return x ? hexText(x[1]) : ''; };

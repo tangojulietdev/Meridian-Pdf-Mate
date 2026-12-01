@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.24.2';
+const VERSION = '3.25.0';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -653,6 +653,86 @@ function askPassword(name, wrong) {
     sh.querySelector('#pw').addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
   });
 }
+/* 3.25: smarter forms. Adobe LiveCycle (XFA) forms keep field types in XML; plain forms keep them in format scripts */
+function realSigned(bytes) {
+  const s = new TextDecoder('latin1').decode(bytes.subarray(0, Math.min(bytes.length, 64 * 1024 * 1024)));
+  const re = /\/ByteRange\s*\[\s*\d+\s+(\d+)\s+(\d+)/g; let m;
+  while ((m = re.exec(s))) { if (!sigIsUsageRights(s, m.index, +m[1], +m[2])) return true; }
+  return false;
+}
+// Adobe "Reader extensions" stamp: a signature that only unlocks features, it does not sign the content
+function sigIsUsageRights(s, at, b, c) {
+  const near = s.slice(Math.max(0, Math.min(at, b) - 2500), Math.min(at, b)) + s.slice(Math.max(at, c), Math.max(at, c) + 2500);
+  return /\/TransformMethod\s*\/UR3?\b/.test(near) && !/\/TransformMethod\s*\/(DocMDP|FieldMDP)/.test(near);
+}
+const MON3 = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+function normPic(p, time) {
+  p = String(p || '').replace(/^(date|time|datetime)(\.\w+)?\{(.*)\}$/i, '$3').trim();
+  if (!p || /[{}|]/.test(p) || !(time ? /H|h/ : /Y/).test(p)) return time ? 'HH:MM' : 'YYYY-MM-DD';
+  return p;
+}
+function fmtDatePic(d, pic) {
+  const p2 = (n) => String(n).padStart(2, '0');
+  return pic.replace(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g, (t) => ({ YYYY: d.getFullYear(), YY: p2(d.getFullYear() % 100), MMMM: d.toLocaleString('en', { month: 'long' }), MMM: MON3[d.getMonth()], MM: p2(d.getMonth() + 1), M: d.getMonth() + 1, DD: p2(d.getDate()), D: d.getDate() })[t]);
+}
+function parseDatePic(s, pic) {
+  const toks = pic.match(/YYYY|YY|MMMM|MMM|MM|M|DD|D/g) || []; const parts = String(s || '').match(/\d+|[A-Za-z]+/g) || [];
+  if (!toks.length || parts.length < toks.length) return null; let y, mo, d;
+  toks.forEach((t, i) => { const v = parts[i]; if (t[0] === 'Y') y = +v < 100 ? 2000 + +v : +v; else if (t[0] === 'M') mo = /^\d+$/.test(v) ? +v : MON3.findIndex((x) => x.toLowerCase() === v.slice(0, 3).toLowerCase()) + 1; else d = +v; });
+  if (!y || !mo || !d || mo > 12 || d > 31) return null; const r = new Date(y, mo - 1, d); return r.getMonth() === mo - 1 ? r : null;
+}
+function xfaHints(ld) {
+  const out = new Map();
+  try {
+    const af = ld.catalog.lookup(PL.PDFName.of('AcroForm')); if (!af) return out;
+    const x = af.lookup(PL.PDFName.of('XFA')); if (!x) return out;
+    const dec = (st) => new TextDecoder().decode(st instanceof PL.PDFRawStream ? PL.decodePDFRawStream(st).decode() : st.getContents());
+    let xml = '';
+    if (x instanceof PL.PDFArray) { for (let i = 0; i + 1 < x.size(); i += 2) { const k = x.lookup(i); const ks = k && k.decodeText ? k.decodeText() : String(k); if (/template/.test(ks)) { xml = dec(x.lookup(i + 1)); break; } } }
+    else xml = dec(x);
+    if (!xml) return out;
+    const dom = new DOMParser().parseFromString(xml, 'application/xml');
+    const kid = (el, tag) => el && [...el.children].find((c) => c.localName === tag);
+    const pic = (el) => { const e = kid(el, 'picture'); return e ? e.textContent.trim() : ''; };
+    for (const fe of dom.getElementsByTagNameNS('*', 'field')) {
+      const nm = fe.getAttribute('name'); if (!nm || out.has(nm)) continue;
+      const ui = kid(fe, 'ui'); const uk = ui && [...ui.children].find((c) => c.localName !== 'picture' && c.localName !== 'extras');
+      const val = kid(fe, 'value'); const vt = val && val.firstElementChild ? val.firstElementChild.localName : '';
+      const fp = pic(kid(fe, 'format')) || pic(ui); let h = null;
+      if ((uk && uk.localName === 'dateTimeEdit') || /^(date|time|dateTime)$/.test(vt)) { const t = vt === 'time' || /^time/i.test(fp); h = { kind: t ? 'time' : 'date', pic: normPic(fp, t) }; }
+      else if ((uk && uk.localName === 'numericEdit') || /^(decimal|integer|float)$/.test(vt)) h = { kind: 'num' };
+      if (h) out.set(nm, h);
+    }
+  } catch (e) { console.warn('xfa hints', e); }
+  return out;
+}
+function aaHint(dict) {
+  try {
+    const aa = dict.lookup(PL.PDFName.of('AA')); if (!(aa instanceof PL.PDFDict)) return null;
+    const js = (k) => { const a = aa.lookup(PL.PDFName.of(k)); const s = a && a.lookup && a.lookup(PL.PDFName.of('JS')); if (!s) return ''; if (s.decodeText) return s.decodeText(); return new TextDecoder('latin1').decode(s instanceof PL.PDFRawStream ? PL.decodePDFRawStream(s).decode() : s.getContents()); };
+    const t = js('F') + ' ' + js('K'); let m;
+    if ((m = t.match(/AFDate_(?:Format|Keystroke)Ex\(\s*["']([^"']+)/))) return { kind: 'date', pic: m[1].toUpperCase() };
+    if ((m = t.match(/AFTime_(?:Format|Keystroke)Ex\(\s*["']([^"']+)/))) return { kind: 'time', pic: 'HH:MM' };
+    if (/AFTime_/.test(t)) return { kind: 'time', pic: 'HH:MM' };
+    if (/AFNumber_/.test(t)) return { kind: 'num' };
+  } catch (e) {}
+  return null;
+}
+// Some forms set a box to "Off" but only draw the "On" look, so other readers show every box ticked. Add an empty Off look.
+function fixOffStates(ld) {
+  let n = 0; const ctx = ld.context; const N = (k) => PL.PDFName.of(k);
+  for (const pg of ld.getPages()) {
+    const an = pg.node.Annots(); if (!an) continue;
+    for (let i = 0; i < an.size(); i++) {
+      const d = an.lookup(i); if (!(d instanceof PL.PDFDict) || String(d.get(N('Subtype'))) !== '/Widget') continue;
+      const as = d.get(N('AS')); const ap = d.lookup(N('AP')); if (!(as instanceof PL.PDFName) || !(ap instanceof PL.PDFDict)) continue;
+      const nd = ap.lookup(N('N')); if (!(nd instanceof PL.PDFDict) || nd.has(as)) continue;
+      const r = d.lookup(N('Rect')); const v = r ? r.asArray().map((x) => x.asNumber()) : [0, 0, 10, 10];
+      nd.set(as, ctx.register(ctx.formXObject([], { BBox: [0, 0, Math.abs(v[2] - v[0]), Math.abs(v[3] - v[1])] }))); n++;
+    }
+  }
+  return n;
+}
 async function readFields(doc, o = {}) {
   doc.fields = []; doc.values = {}; doc.widgets = new Map();
   try {
@@ -661,7 +741,10 @@ async function readFields(doc, o = {}) {
     if (doc.encrypted) return;
     const pageOf = new Map();
     ld.getPages().forEach((pg, i) => { const an = pg.node.Annots(); if (an) an.asArray().forEach((r) => pageOf.set(String(r), i)); });
-    const form = ld.getForm();
+    const xh = xfaHints(ld); const afd = ld.catalog.lookup(PL.PDFName.of('AcroForm')); const xfaRaw = afd && afd.get && afd.get(PL.PDFName.of('XFA'));
+    const form = ld.getForm(); const signed = realSigned(doc.bytes);
+    if (xfaRaw) { try { form.acroForm.dict.set(PL.PDFName.of('XFA'), xfaRaw); } catch (e) {} }
+    const fixed = signed ? 0 : fixOffStates(ld);
     for (const f of form.getFields()) {
       let type = null, value = '', options = null;
       if (f instanceof PL.PDFTextField) { type = 'text'; value = f.getText() || ''; }
@@ -678,13 +761,15 @@ async function readFields(doc, o = {}) {
         return { page: ref ? pageOf.get(String(ref)) : undefined, x: r.x, y: r.y, w: r.width, h: r.height, opt: options ? options[wi] : null };
       }).filter((w) => w.page !== undefined && w.w > 0 && w.h > 0);
       const fld = { name, type, value, options, readOnly: f.isReadOnly(), multiline, widgets };
+      try { const tu = f.acroField.dict.lookup(PL.PDFName.of('TU')); if (tu && tu.decodeText) fld.tip = tu.decodeText().trim(); } catch (e) {}
+      if (type === 'text') { const h = xh.get(name.split('.').pop().replace(/\[\d+\]$/, '')) || aaHint(f.acroField.dict); if (h) fld.fmt = h; }
       doc.fields.push(fld);
       for (const w of widgets) { if (!doc.widgets.has(w.page)) doc.widgets.set(w.page, []); doc.widgets.get(w.page).push({ ...w, field: fld }); }
     }
     // Comments made in other apps become editable here. Signed files are left as they are.
-    if (o.imp && !new TextDecoder('latin1').decode(doc.bytes).includes('/ByteRange')) {
-      try { const per = importComments(ld); if (per) { doc.bytes = await ld.save({ useObjectStreams: true, updateFieldAppearances: false }); doc.impAnnots = per; } } catch (e) { console.warn('comment import', e); }
-    }
+    let per = null;
+    if (o.imp && !signed) { try { per = importComments(ld); } catch (e) { console.warn('comment import', e); } }
+    if (per || fixed) { try { doc.bytes = await ld.save({ useObjectStreams: true, updateFieldAppearances: false }); doc.reload = true; if (per) doc.impAnnots = per; } catch (e) { console.warn('form repair', e); } }
   } catch (e) { /* not fatal: no form support for this file */ }
 }
 async function addFiles(files, at = S.pages.length, o = {}) {
@@ -707,7 +792,7 @@ async function addFiles(files, at = S.pages.length, o = {}) {
         if (!pdf) continue;
         const doc = { id: uid('d'), name: f.name, bytes, pdf, password: pw, fields: [], values: {}, widgets: new Map() };
         await readFields(doc, { imp: true }); if (pw) doc.encrypted = true; checkSigs(doc);
-        if (doc.impAnnots) { try { pdf.loadingTask.destroy(); } catch (e) {} pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: doc.bytes.slice(), password: pw }).promise; doc.pdf = pdf; }
+        if (doc.reload) { delete doc.reload; try { pdf.loadingTask.destroy(); } catch (e) {} pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: doc.bytes.slice(), password: pw }).promise; doc.pdf = pdf; }
         formCount += doc.fields.length; if (doc.impAnnots) for (const v of doc.impAnnots.values()) cmtCount += v.length;
         S.docs.set(doc.id, doc);
         for (let i = 0; i < pdf.numPages; i++) {
@@ -1799,6 +1884,7 @@ async function ensureDoc(id, vals) {
     const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: bytes.slice(), password: b.password || undefined }).promise;
     const doc = { id, name: b.name, bytes, pdf, password: b.password || undefined, fields: [], values: {}, widgets: new Map() };
     await readFields(doc); checkSigs(doc, true); if (b.password) doc.encrypted = true; if (vals) doc.values = vals;
+    if (doc.reload) { delete doc.reload; try { pdf.loadingTask.destroy(); } catch (e) {} doc.pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: doc.bytes.slice(), password: doc.password }).promise; }
     S.docs.set(id, doc); if (!NB_SRC.has(id)) stored.add(id);
     if (doc.values[EDK] && Object.keys(doc.values[EDK]).length) await rebuildDoc(doc);
     return true;
@@ -2153,11 +2239,27 @@ function drawForm(p, el = pageEl(p.id)) {
       node.addEventListener('input', () => { doc.values[f.name] = node.value; syncField(doc, f, node); });
       node.addEventListener('change', commit);
       node.style.fontSize = Math.max(8, Math.min(H * 0.62, 12 * Z)) + 'px';
+      const fm = f.fmt;
+      if (fm && fm.kind === 'num') node.inputMode = 'decimal';
+      if (fm && (fm.kind === 'date' || fm.kind === 'time') && !f.multiline) {
+        node.placeholder = fm.pic; node.autocomplete = 'off';
+        node.addEventListener('blur', () => { if (fm.kind !== 'date' || !node.value) return; const d = parseDatePic(node.value, fm.pic) || parseDatePic(node.value, 'YYYY-MM-DD'); if (d) { const t = fmtDatePic(d, fm.pic); if (t !== node.value) { node.value = t; doc.values[f.name] = t; syncField(doc, f, node); commit(); } } });
+        const pick = !f.readOnly && W > 30; const s = pick ? Math.max(12, Math.min(H, 18 * Z, W * 0.35)) : 0;
+        const fit = (W - s - 8) / (0.62 * Math.max(fm.pic.length, 5)); if (fit < parseFloat(node.style.fontSize)) node.style.fontSize = Math.max(6, fit) + 'px';
+        if (pick) {
+          node.style.paddingRight = s + 'px';
+          const b = document.createElement('button'); b.type = 'button'; b.className = 'ff-cal'; b.tabIndex = -1; b.innerHTML = icon(fm.kind === 'date' ? 'fld_date' : 'down');
+          b.dataset.tip = fm.kind === 'date' ? 'Pick a date' : 'Pick a time'; b.setAttribute('aria-label', b.dataset.tip);
+          Object.assign(b.style, { left: (L + W - s) + 'px', top: (T + (H - Math.min(H, s)) / 2) + 'px', width: s + 'px', height: Math.min(H, s) + 'px' });
+          b.addEventListener('click', () => openPicker(b, node, fm, (t) => { node.value = t; doc.values[f.name] = t; syncField(doc, f, node); commit(); }));
+          lay.appendChild(b);
+        }
+      }
     } else if (f.type === 'check' || f.type === 'radio') {
       node = document.createElement('button'); node.type = 'button';
       const on = f.type === 'check' ? !!val : val === w.opt;
       node.setAttribute('aria-pressed', on); node.setAttribute('role', f.type === 'check' ? 'checkbox' : 'radio'); node.setAttribute('aria-checked', on);
-      node.innerHTML = on ? icon(f.type === 'check' ? 'check' : 'check') : '';
+      node.innerHTML = on && f.type === 'check' ? icon('check') : '';
       node.addEventListener('click', () => {
         if (f.readOnly) return;
         doc.values[f.name] = f.type === 'check' ? !fieldValue(doc, f) : (fieldValue(doc, f) === w.opt ? '' : w.opt);
@@ -2170,11 +2272,21 @@ function drawForm(p, el = pageEl(p.id)) {
       node.style.fontSize = Math.max(8, Math.min(H * 0.6, 12 * Z)) + 'px';
     }
     if (!node) continue;
-    node.className = 'ff ff-' + f.type; node.dataset.field = f.name; node.title = f.name; node.setAttribute('aria-label', f.name);
+    node.className = 'ff ff-' + f.type; node.dataset.field = f.name; node.title = f.tip || f.name; node.setAttribute('aria-label', f.tip || f.name);
     if (f.readOnly) node.disabled = true;
     Object.assign(node.style, { position: 'absolute', left: L + 'px', top: T + 'px', width: W + 'px', height: H + 'px', pointerEvents: 'auto' });
     lay.appendChild(node);
   }
+}
+function openPicker(btn, node, fm, done) {
+  const r = btn.getBoundingClientRect(); const pk = document.createElement('input'); pk.type = fm.kind;
+  Object.assign(pk.style, { position: 'fixed', left: r.left + 'px', top: r.bottom + 'px', width: '1px', height: '1px', opacity: 0, border: 0, padding: 0, zIndex: 9999 });
+  if (fm.kind === 'date') { const d = parseDatePic(node.value, fm.pic); if (d) pk.value = fmtDatePic(d, 'YYYY-MM-DD'); }
+  else if (/^\d{1,2}:\d{2}/.test(node.value)) pk.value = node.value.slice(0, 5).padStart(5, '0');
+  document.body.appendChild(pk); let gone = false; const kill = () => { if (!gone) { gone = true; setTimeout(() => pk.remove(), 200); } };
+  pk.addEventListener('change', () => { if (!pk.value) return; if (fm.kind === 'date') { const [y, m, d] = pk.value.split('-').map(Number); done(fmtDatePic(new Date(y, m - 1, d), fm.pic)); } else done(pk.value); kill(); });
+  pk.addEventListener('blur', kill);
+  try { pk.showPicker(); } catch (e) { pk.focus(); pk.click(); }
 }
 function syncField(doc, f, src) { scheduleSave(); for (const n of $$(`.ff[data-field="${CSS.escape(f.name)}"]`)) if (n !== src && n.tagName !== 'BUTTON') n.value = doc.values[f.name]; }
 function refreshForms(doc) { for (const p of S.pages) if (p.docId === doc.id) drawForm(p); }
@@ -4081,6 +4193,18 @@ function fillForm(ld, doc, flatten = true) {
       else if (f.type === 'radio') { const r = form.getRadioGroup(f.name); v ? r.select(v) : r.clear(); }
     } catch (e) { console.warn('field', f.name, e); }
   }
+  if (!flatten) {
+    // The XFA layer is dropped on save, so give date and time boxes the standard format scripts. Adobe and Foxit then show their pickers.
+    const ctx = ld.context; const N = (k) => PL.PDFName.of(k); const act = (js) => ctx.obj({ S: 'JavaScript', JS: PL.PDFString.of(js) });
+    for (const f of doc.fields) {
+      const fm = f.fmt; if (f.type !== 'text' || !fm || (fm.kind !== 'date' && fm.kind !== 'time')) continue;
+      try {
+        const d = form.getTextField(f.name).acroField.dict; if (aaHint(d)) continue;
+        const pic = fm.kind === 'date' ? fm.pic.toLowerCase() : 'HH:MM'; const fn = fm.kind === 'date' ? 'AFDate' : 'AFTime';
+        d.set(N('AA'), ctx.obj({ F: act(`${fn}_FormatEx("${pic}");`), K: act(`${fn}_KeystrokeEx("${pic}");`) }));
+      } catch (e) {}
+    }
+  }
   if (flatten) form.flatten({ updateFieldAppearances: true }); else { try { form.updateFieldAppearances(); } catch (e) {} }
 }
 /* ---------- 3.18: Form builder. Fields are annotations while editing and real AcroForm fields in the saved file ---------- */
@@ -4232,6 +4356,13 @@ async function addFormFields(out, outPages, list, opts) {
   }
   try { form.updateFieldAppearances(); } catch (e) {}
   return anns.length;
+}
+// Pages of one fillable file are copied together, so their shared field tree is copied once and not once per page
+async function copyFormPage(out, ld, doc, idx, opts, batch) {
+  if (!(opts.keepForms && doc.fields.length && !doc.dropFields)) return (await out.copyPages(ld, [idx]))[0];
+  let b = batch.get(doc.id); if (!b) { b = { pages: await out.copyPages(ld, ld.getPageIndices()), used: new Set() }; batch.set(doc.id, b); }
+  if (b.used.has(idx) || !b.pages[idx]) return (await out.copyPages(ld, [idx]))[0];
+  b.used.add(idx); return b.pages[idx];
 }
 // After copying pages that keep their own fields, list those fields in the new document's form
 function registerCopiedFields(out, page) {
@@ -4637,7 +4768,7 @@ function nbFolderStyle(f) {
 }
 
 /* ---------- Digital signatures (certificate based) ---------- */
-let SGM = null; const sgMod = async () => SGM || (SGM = await import('./sign.js?v=1'));
+let SGM = null; const sgMod = async () => SGM || (SGM = await import('./sign.js?v=2'));
 const SIG_PW = new Map();
 const fmtWhen = (t) => t ? new Date(t).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : '';
 function signedDocs() { return [...S.docs.values()].filter((d) => d.sigs && d.sigs.length); }
@@ -4797,7 +4928,7 @@ async function buildPdf(list, onProgress, opts = {}) {
     const e = im.src.startsWith('data:image/png') ? await out.embedPng(bytes) : await out.embedJpg(bytes); imgCache.set(id, e); return e;
   };
   const isolate = (page) => { const ctx = out.context; const s = ctx.register(ctx.contentStream([PL.pushGraphicsState()])); const e = ctx.register(ctx.contentStream([PL.popGraphicsState()])); page.node.normalize(); page.node.wrapContentStreams(s, e); };
-  const outPages = [];
+  const outPages = []; const batch = new Map();
   for (let i = 0; i < list.length; i++) {
     const p = list[i]; let page = null;
     if (!opts.noRedact && p.annots.some((a) => a.t === 'redact')) {
@@ -4813,7 +4944,7 @@ async function buildPdf(list, onProgress, opts = {}) {
       page.drawImage(jpg, { x: x0, y: y0, width: x1 - x0, height: y1 - y0 }); page.setRotation(PL.degrees(tr(p)));
     } else if (p.kind === 'pdf') {
       const doc = S.docs.get(p.docId); const ld = await libFor(doc);
-      if (ld) { try { [page] = await out.copyPages(ld, [p.index]); out.addPage(page); isolate(page); if (opts.keepForms && doc.fields.length && !doc.dropFields) registerCopiedFields(out, page); } catch (e) { console.warn(e); page = null; } }
+      if (ld) { try { page = await copyFormPage(out, ld, doc, p.index, opts, batch); out.addPage(page); isolate(page); if (opts.keepForms && doc.fields.length && !doc.dropFields) registerCopiedFields(out, page); } catch (e) { console.warn(e); page = null; } }
       if (!page) {
         const jpg = await out.embedJpg(await rasterPage(doc, p.index)); const [x0, y0, x1, y1] = p.view;
         page = out.addPage([x1 - x0, y1 - y0]); page.setMediaBox(x0, y0, x1 - x0, y1 - y0);

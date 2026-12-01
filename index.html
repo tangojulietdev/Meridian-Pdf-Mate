@@ -193,9 +193,11 @@ svg.ov .objhov{fill:none;stroke:#ff9500;stroke-width:1.2;vector-effect:non-scali
 .ff:focus{outline:none;background:rgba(255,255,255,.96);box-shadow:0 0 0 2px var(--accent),0 2px 8px rgba(0,0,0,.15)}
 .ff:disabled{background:transparent;box-shadow:none}
 button.ff{display:flex;align-items:center;justify-content:center;padding:0;cursor:pointer}
+button.ff,button.ff:focus{background:#e2edfc}button.ff:hover{background:#d3e4fb}button.ff.ff-radio{border-radius:50%}button.ff.ff-radio[aria-pressed=true]::before{content:'';width:46%;height:46%;border-radius:50%;background:#000}button.ff:disabled{background:#f2f2f2}
 button.ff svg.i{width:85%;height:85%;stroke-width:2.6;color:#000}
 textarea.ff{padding-top:2px;white-space:pre-wrap}
 select.ff{padding:0 2px;appearance:auto}
+.ff-cal{position:absolute;z-index:3;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:1px;margin:0;border:0;border-radius:3px;background:transparent;color:#0a63d6;cursor:pointer}.ff-cal svg{width:100%;height:100%;max-width:15px;max-height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ff-cal:hover{background:rgba(0,122,255,.16)}
 
 /* Text layer (from pdf.js viewer), find, selection bubble, hand */
 .page{--scale-round-x:1px;--scale-round-y:1px;--user-unit:1}
@@ -1234,6 +1236,6 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 <input type="file" id="fileAdd" accept="application/pdf,.pdf,image/*" multiple hidden>
 <div id="layer"></div>
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=34"></script>
+<script type="module" src="app.js?v=35"></script>
 </body>
 </html>
