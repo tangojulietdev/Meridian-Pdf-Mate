@@ -552,7 +552,7 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 }
 /* hover tooltips */
 @media (hover:hover) and (min-width:761px){
-  .tool[data-tip]:hover::after,.tbtn[data-tip]:hover::after,.ts-ic[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);white-space:nowrap;padding:5px 9px;border-radius:7px;background:rgba(30,30,32,.94);color:#f5f5f7;font:500 11.5px/1.2 var(--font);letter-spacing:.01em;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;z-index:200;opacity:0;animation:tipin .12s ease .5s forwards}
+  .tool[data-tip]:hover::after,.tbtn[data-tip]:hover::after,.ts-ic[data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);white-space:normal;width:max-content;max-width:260px;text-align:center;padding:5px 9px;border-radius:7px;background:rgba(30,30,32,.94);color:#f5f5f7;font:500 11.5px/1.2 var(--font);letter-spacing:.01em;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;z-index:200;opacity:0;animation:tipin .12s ease .5s forwards}
   .tbtn[data-tip]{position:relative}
 }
 @keyframes tipin{to{opacity:1}}
@@ -1086,6 +1086,19 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 .sp-cut{position:absolute;right:-12px;top:34px;z-index:2;width:22px;height:22px;border-radius:11px;border:1px solid var(--sep);background:var(--pill);color:var(--label-3);font-size:12px;line-height:1;cursor:pointer;display:none;place-items:center;padding:0}.sp-prev.cutting .sp-cut{display:grid}.sp-cut:hover{color:var(--accent);border-color:var(--accent)}.sp-cut[aria-pressed="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
 .sp-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:110px;overflow:auto}.sp-file{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--fill);font-size:12px}.sp-file i{width:9px;height:9px;border-radius:50%}.sp-file small{color:var(--label-2)}
 @media (max-width:760px){.sp-tiles{grid-template-columns:1fr 1fr}.sp-cut{display:grid}}
+@media (hover:hover) and (min-width:761px){
+  [data-tip]:hover::after{content:attr(data-tip);position:absolute;top:calc(100% + 9px);left:50%;transform:translateX(-50%);white-space:normal;width:max-content;max-width:260px;text-align:center;padding:6px 10px;border-radius:8px;background:rgba(30,30,32,.95);color:#f5f5f7;font:500 12px/1.35 var(--font);letter-spacing:.01em;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;z-index:200;opacity:0;animation:tipin .12s .35s forwards}
+  [data-tip][data-tipup]:hover::after{top:auto;bottom:calc(100% + 9px)}
+  [data-tip][data-tipl]:hover::after{left:0;transform:none;text-align:left}
+  [data-tip][data-tipr]:hover::after{left:auto;right:0;transform:none;text-align:left}
+  .ds [data-tip]:hover::after,.sheet [data-tip]:hover::after{display:none}
+}
+:is(.tool,.tbtn,.ts-ic,.cat,[data-tip])[data-tip][data-tipup]:hover::after{top:auto!important;bottom:calc(100% + 9px)!important}
+:is(.tool,.tbtn,.ts-ic,.cat,[data-tip])[data-tip][data-tipl]:hover::after{left:0!important;transform:none!important;text-align:left}
+:is(.tool,.tbtn,.ts-ic,.cat,[data-tip])[data-tip][data-tipr]:hover::after{left:auto!important;right:0!important;transform:none!important;text-align:left}
+.xtip{position:fixed;z-index:400;left:0;top:0;max-width:280px;padding:6px 10px;border-radius:8px;background:rgba(30,30,32,.95);color:#f5f5f7;font:500 12px/1.4 var(--font);letter-spacing:.01em;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;opacity:0;transform:translateY(-2px);transition:opacity .12s,transform .12s;text-align:center}.xtip.on{opacity:1;transform:none}
+[data-tip]:hover::after{display:none!important;content:none!important}
+@media (hover:none){.xtip{display:none}}
 </style>
 </head>
 <body>
@@ -1118,21 +1131,21 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
     <div class="tb-right">
       <div class="pill" role="group" aria-label="Edit and file">
 <span class="psep ps-hist" aria-hidden="true"></span>
-        <button class="tbtn" id="btnOpen" aria-label="Open or add files" title="Open or add files (Ctrl+O)"></button>
+        <button class="tbtn" id="btnOpen" aria-label="Open or add files" title="Open a PDF or photo (Ctrl+O)"></button>
         <button class="tbtn" id="btnNotes" aria-label="Notebooks" title="Notebooks (Ctrl+Shift+L)"></button>
         <button class="tbtn tb-print" id="btnPrint" aria-label="Print" title="Print (Ctrl+P)" disabled></button>
         <button class="tbtn" id="btnTheme" aria-label="Switch to dark mode" title="Switch to dark mode"></button>
         <button class="tbtn" id="btnNight" aria-label="Bridge night mode" title="Bridge night mode: red light, keeps your night vision" aria-pressed="false"></button>
         <button class="tbtn" id="btnInstall" aria-label="Install app" title="Install Meridian PDF Mate" hidden></button>
-        <button class="tbtn" id="btnMore" aria-label="About and help" title="About Meridian PDF Mate"></button>
+        <button class="tbtn" id="btnMore" aria-label="About and help" title="About, help, guide and updates"></button>
       </div>
-      <button class="tbtn primary" id="btnSave" disabled><span id="saveIc"></span><span class="tb-hide-m">Save</span></button>
+      <button class="tbtn primary" id="btnSave" data-tip="Save, download or share this PDF (Ctrl+S)" disabled><span id="saveIc"></span><span class="tb-hide-m">Save</span></button>
     </div>
   </header>
   <div class="ribbon" id="ribbon"><div class="tools" id="tools" role="toolbar" aria-label="Tools"></div></div>
   <div class="tabbar" id="tabbar" hidden>
     <div class="tab-list" id="tabList" role="tablist" aria-label="Open documents"></div>
-    <button class="tbtn tab-new" id="tabNew" aria-label="Open a PDF in a new tab" title="Open in new tab (Ctrl+O)"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+    <button class="tbtn tab-new" id="tabNew" aria-label="Open a PDF in a new tab" title="Open another PDF in a new tab"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
   </div>
   </div>
   <div class="body">
@@ -1221,6 +1234,6 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 <input type="file" id="fileAdd" accept="application/pdf,.pdf,image/*" multiple hidden>
 <div id="layer"></div>
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=31"></script>
+<script type="module" src="app.js?v=32"></script>
 </body>
 </html>

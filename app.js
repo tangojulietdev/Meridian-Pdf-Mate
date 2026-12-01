@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.23.1';
+const VERSION = '3.24.0';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -3437,7 +3437,7 @@ const CATS = [
   ['edit', 'Edit', 'edit', ['t:select', '|', 't:edittext', 't:objedit', '|', 't:text', 't:tbox', 'a:img', '|', 't:white', 't:crop']],
   ['forms', 'Forms', 'form', ['t:select', '|', 'f:text', 'f:multi', 'f:check', 'f:radio', 'f:drop', 'f:date', 'f:sign', '|', 'a:fdetect', 'a:fexisting', 'a:ftry', '|', 'a:forms']],
   ['fill', 'Fill & Sign', 'sign', ['t:select', '|', 'a:forms', 't:text', 't:tick', 't:cross', 'a:date', '|', 'a:sigs', 'g:sign', 'a:templates', '|', 'a:dsign', 'a:dids', 'a:dcheck']],
-  ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', 'a:sview', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', '|', 'a:pnum', 'a:wm']],
+  ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', '|', 'a:pnum', 'a:wm']],
   ['design', 'Design', 'design', ['a:design', '|', 'a:dsnew', 'a:dstpl', 'a:dscal', '|', 'a:dslib']],
   ['tools', 'Tools', 'lock', ['a:merge', 'a:split', '|', 't:measure', 't:area', '|', 't:redact', 'a:protect', 'a:clean', '|', 'a:ocr', 'a:compare', '|', 'a:word', 'a:export', 'a:print', 'a:props']]
 ];
@@ -3496,8 +3496,53 @@ const RIB_ACT = {
 };
 S.cat = lsGet('pdfmate.cat', 'comment'); if (!CATS.some((c) => c[0] === S.cat)) S.cat = 'comment';
 const catOf = (k) => CATS.find((c) => c[0] === k) || CATS[1];
+
+// Plain names and one-line help for every toolbar button. Short where the name says it all.
+const TOOL_TIPS = {
+  select: 'Select: click text to copy it, or click markup to move, resize or delete it',
+  hand: 'Hand: drag to scroll around the page. Or hold Space',
+  note: 'Sticky note: click where the note goes, then type',
+  text: 'Add text: click anywhere on the page and type',
+  tbox: 'Text box: drag a box, text wraps inside it',
+  hl: 'Highlight an area: drag over any part of the page',
+  pen: 'Pen: draw freehand',
+  tick: 'Tick: click to place ✓, for forms and checklists', cross: 'Cross: click to place ✗',
+  edittext: 'Edit text: click a line of the PDF to change its words',
+  objedit: 'Edit content: move, resize or delete what is already in the PDF',
+  white: 'Whiteout: cover something with a white box',
+  crop: 'Crop: drag over the part of the page to keep',
+  redact: 'Redact: black out text for good. It is removed from the file when you save',
+  measure: 'Measure distance on a drawing, to scale', area: 'Measure an area on a drawing, to scale',
+  eraser: 'Eraser: rub out pen strokes', lasso: 'Lasso: loop around pen strokes to move or recolour them'
+};
+Object.assign(TOOL_SHORT, { hand: 'Hand', hl: 'Highlight area', objedit: 'Edit content', white: 'Whiteout', redact: 'Redact' });
+{
+  const R = {
+    fitp: ['Fit page', 'Show the whole page'], fitw: ['Fit width', 'Make the page fill the window width (Ctrl+0)'], actual: [null, 'Show the page at its real paper size'],
+    reading: ['Reading mode', 'Read the text as one clean column with adjustable size'], ruler: ['Line guide', 'Highlights the line you are reading. Use the arrow keys to move it'],
+    nav: ['Mini map', 'Show a small map of the page while zoomed in'], sidebar: ['Pages panel', 'Show or hide page thumbnails on the left'],
+    sview: [null, 'Two documents side by side. Drag pages across to copy them'],
+    hlt: [null, 'Highlight the text you selected. Select text first with the Select tool'], ul: [null, 'Underline the text you selected'], stk: ['Strike', 'Strike through the text you selected'],
+    img: ['Image', 'Put a picture from your device on the page'],
+    forms: ['Fill form', 'See every form field in this PDF and fill them in one list'], date: [null, 'Place today\'s date. Click where it goes'],
+    sigs: ['My signatures', 'Draw, type or upload your signature, and reuse saved ones'], templates: ['Form templates', 'Ready-made forms to fill in'],
+    dsign: [null, 'Sign with a digital ID so any later change to the PDF shows up'], dids: [null, 'Create, import or back up the digital IDs you sign with'], dcheck: ['Verify signatures', 'Check whether the digital signatures in this PDF are valid'],
+    fdetect: [null, 'Turn blank lines (____) and empty boxes into fillable fields'], fexisting: [null, 'Move, resize, rename or delete the fields already in this PDF'], ftry: ['Test form', 'Open a copy with working fields to try them out'],
+    notebooks: [null, 'Your library of saved PDFs and notebooks, with folders (Ctrl+Shift+L)'], nbsave: [null, 'Keep an editable copy of this PDF in Notebooks'],
+    newpdf: [null, 'Start a new empty PDF: size, pages, lined or grid paper'], organise: ['Arrange pages', 'See all pages in a big grid to sort, rotate, copy or delete them'],
+    blank: [null, 'Add an empty page after this one'], paper: ['Paper style', 'Lined, grid or dotted paper for blank pages'], addfile: [null, 'Add pages from another PDF or photo after this page'],
+    addphoto: ['Add photos', 'Add photos as new pages'], scan: [null, 'Use your camera to scan paper documents'],
+    prot: [null, 'Turn this page, or the selected pages'], dupp: [null, 'Make a copy of this page, or the selected pages'], delp: [null, 'Delete this page, or the selected pages'], reverse: ['Reverse order', 'Flip the page order, last page first'],
+    extract: ['Extract pages', 'Save this page, or the selected pages, as a new PDF'], pnum: [null, 'Number every page'], wm: [null, 'Put text like DRAFT or CONFIDENTIAL across the pages'],
+    protect: ['Password', 'Lock the PDF with a password'], clean: ['Hide details', 'Leave out title, author and keywords when you save'],
+    ocr: ['Scan to text', 'Make text in scanned pages searchable and copyable (OCR)'], compare: ['Compare PDFs', 'Spot the differences between two versions of a PDF'],
+    word: ['To Word', 'Save as a Word document (.docx) you can edit'], export: [null, 'Save pages as pictures, or the text as a file'], print: [null, 'Print (Ctrl+P)'], props: ['Document info', 'Title, author and other details saved in the PDF']
+  };
+  for (const [k, [n, t]] of Object.entries(R)) if (RIB_ACT[k]) { if (n) RIB_ACT[k][0] = n; if (t) RIB_ACT[k][2] = t; }
+}
+const CAT_TIPS = { view: 'Zoom, fit, reading mode and split screen', comment: 'Highlight, notes, shapes and stamps for reviewing', draw: 'Pens, highlighter and eraser for handwriting', edit: 'Change the text and images already in the PDF', forms: 'Build a fillable form', fill: 'Fill in a form, sign it and add dates', pages: 'Add, remove, turn and rearrange pages', design: 'Design studio for albums, posters, CVs and more', tools: 'Merge, split, protect, convert and more' };
 function buildCats() {
-  $('#cats').innerHTML = '<span class="cat-ind" aria-hidden="true"></span><span class="cat cat-probe" aria-selected="true" aria-hidden="true"></span>' + CATS.map(([k, label, ic]) => `<button class="cat" role="tab" data-cat="${k}" aria-selected="${k === S.cat}" data-tip="${label}">${icon(ic)}<span>${label}</span></button>`).join('');
+  $('#cats').innerHTML = '<span class="cat-ind" aria-hidden="true"></span><span class="cat cat-probe" aria-selected="true" aria-hidden="true"></span>' + CATS.map(([k, label, ic]) => `<button class="cat" role="tab" data-cat="${k}" aria-selected="${k === S.cat}" data-tip="${CAT_TIPS[k] || label}">${icon(ic)}<span>${label}</span></button>`).join('');
   $('#cats').classList.add('ind'); requestAnimationFrame(() => catInd(false));
 }
 const RMOT = matchMedia('(prefers-reduced-motion: reduce)');
@@ -3522,7 +3567,7 @@ function buildTools() {
   for (const it of items) {
     if (it === '|') { html += '<span class="rsep" aria-hidden="true"></span>'; continue; }
     const [kind, k] = it.split(':');
-    if (kind === 't') { const tip = ({ eraser: 'Eraser: rub out ink strokes', lasso: 'Lasso: loop around strokes to select them', measure: 'Measure distance, to scale', area: 'Measure area, to scale', cloud: 'Revision cloud' })[k] || (TOOLS.find((x) => x[0] === k) || Object.values(GROUPS).flat().find((x) => x[0] === k) || [k, TOOL_SHORT[k]])[1]; const key = TOOL_KEY[k]; html += `<button class="tool${['pen', 'rect', 'ellipse', 'line', 'arrow', 'cloud', 'tick', 'cross'].includes(k) && ck === 'comment' ? ' shp' : ''}" data-tool="${k}" aria-pressed="${k === S.tool}" aria-label="${TOOL_SHORT[k]}" data-tip="${tip.replace(/\s*\([A-Z]\)$/, '')}${key ? ' (' + key + ')' : ''}">${icon(TOOL_ICON[k])}<span class="tl">${TOOL_SHORT[k]}</span></button>`; }
+    if (kind === 't') { const tip = TOOL_TIPS[k] || ({ eraser: 'Eraser: rub out ink strokes', lasso: 'Lasso: loop around strokes to select them', measure: 'Measure distance, to scale', area: 'Measure area, to scale', cloud: 'Revision cloud' })[k] || (TOOLS.find((x) => x[0] === k) || Object.values(GROUPS).flat().find((x) => x[0] === k) || [k, TOOL_SHORT[k]])[1]; const key = TOOL_KEY[k]; html += `<button class="tool${['pen', 'rect', 'ellipse', 'line', 'arrow', 'cloud', 'tick', 'cross'].includes(k) && ck === 'comment' ? ' shp' : ''}" data-tool="${k}" aria-pressed="${k === S.tool}" aria-label="${TOOL_SHORT[k]}" data-tip="${tip.replace(/\s*\([A-Z]\)$/, '')}${key ? ' (' + key + ')' : ''}">${icon(TOOL_ICON[k])}<span class="tl">${TOOL_SHORT[k]}</span></button>`; }
     else if (kind === 'p') { const d = penDef(k); html += `<button class="tool" data-pen="${k}" aria-pressed="${S.tool === 'pen' && INK.pen === k}" aria-label="${d[1]}" data-tip="${d[1]}: ${d[2]}">${icon('pen_' + k)}<span class="tl">${{ ballpoint: 'Ballpoint', fountain: 'Fountain', gel: 'Fineliner', pencil: 'Pencil', marker: 'Marker', brush: 'Brush', calligraphy: 'Calligraphy', highlighter: 'Highlighter' }[k]}</span></button>`; }
     else if (kind === 'f') { const d = FIELD_KINDS.find((x) => x[0] === k); html += `<button class="tool" data-fkind="${k}" aria-pressed="${S.tool === 'field' && S.fieldKind === k}" aria-label="${d[1]}" data-tip="${d[1]} field: ${d[3]}">${icon(d[2])}<span class="tl">${d[1]}</span></button>`; }
     else if (kind === 'g' && k === 'shapes') html += `<button class="tool grp shapesbtn" data-group="shapes" aria-haspopup="dialog" aria-pressed="${SHAPE_TOOLS.has(S.tool)}" aria-label="Shapes" data-tip="Insert shapes: lines, arrows, stars, callouts, flowchart and more">${icon('shapes')}<span class="tl">Shapes</span>${CHEV}</button>`;
@@ -6080,6 +6125,27 @@ $('#tabList').addEventListener('contextmenu', (e) => {
   list.addEventListener('pointercancel', () => end(false));
   list.addEventListener('click', (e) => { if (swallow) { e.stopPropagation(); e.preventDefault(); } }, true);
   addEventListener('keydown', (e) => { if (e.key === 'Escape' && drag) end(false); });
+}
+
+// One floating tooltip for every button. It lives on <body>, so scrolling rows and panels never clip it.
+{
+  const tip = document.createElement('div'); tip.className = 'xtip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip);
+  let cur = null, t = 0;
+  const hide = () => { clearTimeout(t); cur = null; tip.classList.remove('on'); };
+  const show = (el) => {
+    const txt = el.dataset.tip; if (!txt || !el.isConnected) return; tip.textContent = txt; tip.classList.add('on');
+    const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let y = r.bottom + 8; if (y + h > innerHeight - 6) y = r.top - h - 8;
+    const x = clamp(r.left + r.width / 2 - w / 2, 6, innerWidth - w - 6); tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  };
+  document.addEventListener('pointerover', (e) => {
+    if (e.pointerType && e.pointerType !== 'mouse') return;
+    const el = e.target.closest && e.target.closest('button, .zlbl, #pageInd, [data-tip]');
+    if (!el || el.closest('.sheet, .menu, .fullview, .ds')) { if (cur) hide(); return; }
+    if (!el.dataset.tip && el.title) { el.dataset.tip = el.title; el.removeAttribute('title'); }
+    if (el === cur) return; hide(); if (!el.dataset.tip) return; cur = el; t = setTimeout(() => { if (cur === el) show(el); }, tip.classList.contains('on') ? 60 : 380);
+  }, true);
+  document.addEventListener('pointerout', (e) => { if (cur && (!e.relatedTarget || !cur.contains(e.relatedTarget))) hide(); }, true);
+  ['pointerdown', 'keydown', 'wheel'].forEach((ev) => document.addEventListener(ev, hide, true)); addEventListener('scroll', hide, true); addEventListener('blur', hide);
 }
 $('#tabList').addEventListener('auxclick', (e) => { const t = e.target.closest('.dtab'); if (t && e.button === 1) { e.preventDefault(); closeTab(+t.dataset.k); } });
 $('#tabList').addEventListener('keydown', (e) => { const t = e.target.closest('.dtab'); if (!t) return; const k = +t.dataset.k; if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const to = clamp(k + (e.key === 'ArrowRight' ? 1 : -1), 0, WS.list.length - 1); moveTab(k, to); const el = $(`#tabList .dtab[data-k="${to}"]`); if (el) el.focus(); return; } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = (k + (e.key === 'ArrowRight' ? 1 : -1) + WS.list.length) % WS.list.length; switchTab(n); const el = $(`#tabList .dtab[data-k="${n}"]`); if (el) el.focus(); } else if (e.key === 'Delete') closeTab(k); });
