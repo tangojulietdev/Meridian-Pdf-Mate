@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.24.1';
+const VERSION = '3.24.2';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -2316,7 +2316,7 @@ pagesEl.addEventListener('pointerdown', (e) => {
     const hit = e.target.closest('.ann'); if (hit) { const a = p.annots.find((z) => z.id === hit.dataset.id); if (a && a.t === 'text') { e.preventDefault(); openEditor(p, a); } return; }
     const span = e.target.closest('.textLayer span'); e.preventDefault();
     if (!span) { if (!el._tlReady) toast('Text is still loading on this page'); else if (!el.querySelector('.textLayer span')) toast('This page has no editable text. It may be a scan. Use Whiteout and Text instead.'); return; }
-    editExistingLine(p, el, span); return;
+    editExistingLine(p, el, span, ap(g.i, pt[0], pt[1]), e.altKey); return;
   }
   if (tool === 'objedit') { e.preventDefault(); objPointerDown(e, p, el, g, pt); return; }
   if (tool === 'select') {
@@ -3028,12 +3028,12 @@ function fontOf(el, item) {
   const font = /courier|mono|consol|typewriter/i.test(n) ? 'cour' : /times|serif(?!.*sans)|georgia|garamond|cambria|book ?antiqua|palatino|minion/i.test(n) && !/sans/i.test(n) ? 'times' : 'helv';
   return { font, bold: /bold|black|heavy|semibold|demi/i.test(name), italic: /italic|oblique/i.test(name) };
 }
-function editExistingLine(p, el, span) {
+function editExistingLine(p, el, span, clickPt, only) {
   const divs = el._tl ? el._tl.textDivs : []; const strs = el._tl ? el._tl.textContentItemsStr : [];
   const g = geo(p); const pr = el.getBoundingClientRect(); const Z = S.zoom;
   const box = (sp) => { const r = sp.getBoundingClientRect(); return { L: (r.left - pr.left) / Z, T: (r.top - pr.top) / Z, R: (r.right - pr.left) / Z, B: (r.bottom - pr.top) / Z }; };
   const idx = divs.indexOf(span); if (idx < 0) return;
-  const items = el._items; if (!items) { pageItems(el, p).then(() => editExistingLine(p, el, span)); return; }
+  const items = el._items; if (!items) { pageItems(el, p).then(() => editExistingLine(p, el, span, clickPt, only)); return; }
   const it = items[idx]; if (!it) return;
   // Work in the text's own direction (PDF space), so vertical and angled lines work like horizontal ones
   const t0 = it.transform; const fs = Math.hypot(t0[2], t0[3]) || Math.hypot(t0[0], t0[1]);
@@ -3046,15 +3046,20 @@ function editExistingLine(p, el, span) {
     if (Math.abs(t.transform[0] / tl * u[0] + t.transform[1] / tl * u[1] - 1) > 0.002) return;
     const f2 = Math.hypot(t.transform[2], t.transform[3]) || tl; if (Math.abs(f2 - fs) > fs * 0.25) return;
     const dx = t.transform[4] - o[0], dy = t.transform[5] - o[1]; if (Math.abs(dot(dx, dy, v)) > fs * 0.3) return;
-    const s0 = dot(dx, dy, u); cand.push({ d, t, s: s0, e: s0 + Math.max(t.width || 0, 0.1) });
+    // Split each run at wide spaces (2 or more), so table columns typed in one run stay apart. Space-only runs never bridge a gap.
+    const s0 = dot(dx, dy, u), w = Math.max(t.width || 0, 0.1), str = t.str, n = str.length || 1; const re = only ? /\S+/g : /\S+(?: \S+)*/g; let m;
+    while ((m = re.exec(str))) cand.push({ d, t, str: m[0], s: s0 + w * m.index / n, e: s0 + w * (m.index + m[0].length) / n });
   });
   cand.sort((x, y) => x.s - y.s);
-  const k0 = cand.findIndex((c) => c.d === span); if (k0 < 0) return;
-  let lo = k0, hi = k0;
-  while (lo > 0 && cand[lo].s - cand[lo - 1].e < fs * 1.2) lo--;
-  while (hi < cand.length - 1 && cand[hi + 1].s - cand[hi].e < fs * 1.2) hi++;
+  const mine = cand.filter((c) => c.d === span); if (!mine.length) return;
+  const cs = clickPt ? dot(clickPt[0] - o[0], clickPt[1] - o[1], u) : null;
+  const pick = cs == null ? mine[0] : mine.reduce((best, c) => { const dd = cs < c.s ? c.s - cs : cs > c.e ? cs - c.e : 0; return dd < best.dd ? { c, dd } : best; }, { c: mine[0], dd: Infinity }).c;
+  const k0 = cand.indexOf(pick);
+  // Join neighbours only across normal word spacing; a wider gap is another column or field
+  const GAP = fs * 0.6; let lo = k0, hi = k0;
+  if (!only) { while (lo > 0 && cand[lo].s - cand[lo - 1].e < GAP) lo--; while (hi < cand.length - 1 && cand[hi + 1].s - cand[hi].e < GAP) hi++; }
   const parts = cand.slice(lo, hi + 1); let text = '';
-  parts.forEach((c, i) => { if (i && c.s - parts[i - 1].e > fs * 0.18 && !/\s$/.test(text) && !/^\s/.test(c.t.str)) text += ' '; text += c.t.str; });
+  parts.forEach((c, i) => { if (i && c.s - parts[i - 1].e > fs * 0.12) text += ' '; text += c.str; });
   text = text.replace(/\s+$/, '');
   const L = Math.min(...parts.map((c) => c.s)), R = Math.max(...parts.map((c) => c.e));
   const padX = fs * 0.06, padY = fs * 0.04; const lo2 = -0.28 * fs - padY, hi2 = 0.95 * fs + padY;
@@ -3507,7 +3512,7 @@ const TOOL_TIPS = {
   hl: 'Highlight an area: drag over any part of the page',
   pen: 'Pen: draw freehand',
   tick: 'Tick: click to place ✓, for forms and checklists', cross: 'Cross: click to place ✗',
-  edittext: 'Edit text: click a line of the PDF to change its words',
+  edittext: 'Edit text: click text in the PDF to change it. Alt+click to change one word',
   objedit: 'Edit content: move, resize or delete what is already in the PDF',
   white: 'Whiteout: cover something with a white box',
   crop: 'Crop: drag over the part of the page to keep',
@@ -3689,7 +3694,7 @@ function refreshFormatBar() {
   if (['measure', 'area'].includes(kind)) { const sc = s ? mscOf(s.a) : mscOf({}); parts.push(`<span class="fb-label">Scale 1:</span><input class="fb-num" data-msr value="${fmtNum(sc.r)}" inputmode="decimal" aria-label="Scale"><select class="fb-font" data-msu aria-label="Units">${Object.keys(MUNITS).map((u) => `<option ${u === sc.u ? 'selected' : ''}>${u}</option>`).join('')}</select>${s && s.a.t === 'measure' ? '<button class="tbtn" data-act="calib" title="Type the real length of this line to set the scale">Calibrate</button>' : ''}`); }
   if (FILLABLE.has(kind)) { const f0 = s ? (s.a.fill ? (s.a.fop != null && s.a.fop < 1 ? 'tint' : s.a.fill) : 'none') : (S.style.fill || 'none'); parts.push(`<span class="fb-label fb-sub">Fill</span><div class="swatches" role="group" aria-label="Fill">${SHP_FILLS.map(([n, c]) => `<button class="sw fillsw${c === 'none' ? ' nofill' : ''}" data-fill="${c}" style="background:${c === 'none' ? 'transparent' : c === 'tint' ? cur + '40' : c}" aria-label="${n}" title="${n}" aria-pressed="${String(c0eq(c, f0))}"></button>`).join('')}</div>`); }
   if (['rect', 'ellipse', 'shape', 'line', 'arrow', 'darrow', 'pen', 'tick', 'cross', 'measure', 'area', 'cloud'].includes(kind)) { const v = s ? s.a.width : S.style.width; parts.push(`<div class="stepper" role="group" aria-label="Line width"><button data-step="width" data-d="-1" aria-label="Thinner">−</button><output>${Math.round(v * 10) / 10} pt</output><button data-step="width" data-d="1" aria-label="Thicker">+</button></div>`); }
-  const hints = { crop: 'Drag over the area to keep. The saved file shows only that area.', edittext: 'Click a line of text to change it, horizontal, vertical or angled. The original is covered, not deleted. Redact it first if it must be removed.', white: 'Covers what is underneath, but the hidden text stays in the file. Use Redact to remove it.', redact: 'Drag over content to remove it. It is deleted for good when you save or print.', hl: 'Drag a box to highlight. To highlight words, select them with the Select tool.', text: 'Click to type. Double-click text to edit.', measure: 'Drag along what you want to measure. Calibrate once on a known dimension.', area: 'Click each corner. Click the first point, double-click or press Enter to finish.', cloud: 'Drag a box to draw a revision cloud.', tbox: 'Drag to draw a text box, or tap for a standard width. Text wraps inside it.', note: 'Click to add a note.', stamp: 'Tap where the stamp goes.', image: 'Tap where it goes.', pen: 'Draw freehand.', line: 'Drag to draw. Hold Shift to snap.', arrow: 'Drag to draw. Hold Shift to snap.', rect: 'Drag to draw a box, or tap for a standard size. Shift makes a square.', ellipse: 'Drag to draw, or tap. Shift makes a circle.', shape: 'Drag to draw, or tap for a standard size. Shift keeps it in proportion.', darrow: 'Drag to draw. Hold Shift to snap.', tick: 'Tap to place.', cross: 'Tap to place.' };
+  const hints = { crop: 'Drag over the area to keep. The saved file shows only that area.', edittext: 'Click text to change it, horizontal, vertical or angled. Other columns stay separate. Alt+click to change one word. The original is covered, not deleted: redact it first if it must be removed.', white: 'Covers what is underneath, but the hidden text stays in the file. Use Redact to remove it.', redact: 'Drag over content to remove it. It is deleted for good when you save or print.', hl: 'Drag a box to highlight. To highlight words, select them with the Select tool.', text: 'Click to type. Double-click text to edit.', measure: 'Drag along what you want to measure. Calibrate once on a known dimension.', area: 'Click each corner. Click the first point, double-click or press Enter to finish.', cloud: 'Drag a box to draw a revision cloud.', tbox: 'Drag to draw a text box, or tap for a standard width. Text wraps inside it.', note: 'Click to add a note.', stamp: 'Tap where the stamp goes.', image: 'Tap where it goes.', pen: 'Draw freehand.', line: 'Drag to draw. Hold Shift to snap.', arrow: 'Drag to draw. Hold Shift to snap.', rect: 'Drag to draw a box, or tap for a standard size. Shift makes a square.', ellipse: 'Drag to draw, or tap. Shift makes a circle.', shape: 'Drag to draw, or tap for a standard size. Shift keeps it in proportion.', darrow: 'Drag to draw. Hold Shift to snap.', tick: 'Tap to place.', cross: 'Tap to place.' };
   if (['text', 'tbox', 'note', 'stampa'].includes(kind)) { const al = (fmtCur().align || 'left'); parts.push(`<button class="tbtn" data-fa="1" title="Alignment: ${al}" aria-label="Alignment ${al}">${icon({ left: 'tal', center: 'tac', right: 'tar', justify: 'taj' }[al])}</button><button class="tbtn" data-fp="1" aria-pressed="${!!S.fmtOpen}" title="All text and box formatting">${icon('fmt')}<span class="tb-hide-m">Format</span></button>`); }
   parts.push('<span class="fb-spacer"></span>');
   if (s && !S.editing) {
