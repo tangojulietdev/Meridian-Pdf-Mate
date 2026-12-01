@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.23.0';
+const VERSION = '3.23.1';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -3437,9 +3437,9 @@ const CATS = [
   ['edit', 'Edit', 'edit', ['t:select', '|', 't:edittext', 't:objedit', '|', 't:text', 't:tbox', 'a:img', '|', 't:white', 't:crop']],
   ['forms', 'Forms', 'form', ['t:select', '|', 'f:text', 'f:multi', 'f:check', 'f:radio', 'f:drop', 'f:date', 'f:sign', '|', 'a:fdetect', 'a:fexisting', 'a:ftry', '|', 'a:forms']],
   ['fill', 'Fill & Sign', 'sign', ['t:select', '|', 'a:forms', 't:text', 't:tick', 't:cross', 'a:date', '|', 'a:sigs', 'g:sign', 'a:templates', '|', 'a:dsign', 'a:dids', 'a:dcheck']],
-  ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:merge', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', 'a:sview', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', 'a:split', '|', 'a:pnum', 'a:wm']],
+  ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', 'a:sview', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', '|', 'a:pnum', 'a:wm']],
   ['design', 'Design', 'design', ['a:design', '|', 'a:dsnew', 'a:dstpl', 'a:dscal', '|', 'a:dslib']],
-  ['tools', 'Tools', 'lock', ['t:measure', 't:area', '|', 't:redact', 'a:protect', 'a:clean', '|', 'a:ocr', 'a:compare', '|', 'a:word', 'a:export', 'a:print', 'a:props']]
+  ['tools', 'Tools', 'lock', ['a:merge', 'a:split', '|', 't:measure', 't:area', '|', 't:redact', 'a:protect', 'a:clean', '|', 'a:ocr', 'a:compare', '|', 'a:word', 'a:export', 'a:print', 'a:props']]
 ];
 const TOOL_SHORT = { measure: 'Measure', area: 'Area', cloud: 'Cloud', select: 'Select', hand: 'Hand', text: 'Add text', tbox: 'Text box', edittext: 'Edit text', objedit: 'Edit objects', note: 'Note', hl: 'Box highlight', white: 'Whiteout', redact: 'Redact', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', arrow: 'Arrow', darrow: 'Double arrow', shape: 'Shape', pen: 'Pen', eraser: 'Eraser', lasso: 'Lasso', tick: 'Tick', cross: 'Cross', crop: 'Crop', field: 'Form field' };
 const TOOL_KEY = { measure: 'M', area: 'K', cloud: 'C', select: 'V', hand: 'H', text: 'T', tbox: 'B', edittext: 'D', objedit: 'O', note: 'N', hl: 'U', white: 'W', redact: 'X', rect: 'R', ellipse: 'E', line: 'L', arrow: 'A', pen: 'P' };
@@ -3456,7 +3456,7 @@ const RIB_ACT = {
   blank: ['Blank page', 'blank', 'Insert a blank page after the current one', () => pageAction('blank')], merge: ['Merge PDFs', 'merge', 'Combine several PDFs or photos: put them in order and choose where they go', () => openMerge()], addfile: ['Add file', 'merge', 'Add pages from another PDF or image', () => $('#fileAdd').click()], addphoto: ['Photos', 'photo', 'Add photos as pages', () => $('#fileImg').click(), true],
   scan: ['Scan', 'scan', 'Scan with the camera', () => startScan(), true], prot: ['Rotate', 'rotr', 'Rotate the current or selected pages', () => pageAction('rotr')], dupp: ['Duplicate', 'dup', 'Duplicate the current or selected pages', () => pageAction('dup')], delp: ['Delete', 'trash', 'Delete the current or selected pages', () => pageAction('del')],
   pnum: ['Page numbers', 'pagenum', 'Add page numbers', () => openPageNumbers()], wm: ['Watermark', 'watermark', 'Add a watermark', () => openWatermark()],
-  split: ['Split', 'split', 'Split into separate PDFs', () => openSplit()], export: ['Export', 'download', 'Export pages as images or text', () => openExport()],
+  split: ['Split PDF', 'split', 'Cut this PDF into separate files: every page, every few pages, where you click, or custom ranges', () => openSplit()], export: ['Export', 'download', 'Export pages as images or text', () => openExport()],
   ocr: ['Recognise text', 'ocr', 'Make scanned pages searchable (OCR)', () => openOcr()], compare: ['Compare', 'compare', 'Compare with another PDF', () => openCompare()],
   print: ['Print', 'print', 'Print (Ctrl+P)', () => openPrint()], props: ['Properties', 'props', 'Document title, author and details', () => openProps(), true],
   actual: ['Actual size', 'zin', 'Show at real paper size', () => setZoom(96 / 72), true], tour: ['Tour', 'tour', 'Show the quick tour', () => startTour(true), true],
@@ -5300,31 +5300,87 @@ function makeZip(files) {
   return new Blob([...parts, ...central, new Uint8Array(e.buffer)], { type: 'application/zip' });
 }
 function openSplit() {
-  if (!S.pages.length) return;
-  let mode = 'each';
-  const sh = sheet(`<h2>Split into separate PDFs</h2><p class="sub">${S.pages.length} pages. The files download together in one zip.</p>
-    <div class="field"><span class="flabel">Split</span><div class="seg" role="group"><button data-m="each" aria-pressed="true">Every page</button><button data-m="n" aria-pressed="false">Every N pages</button><button data-m="ranges" aria-pressed="false">Custom ranges</button></div></div>
-    <div class="field" id="spN" hidden><label for="spNv">Pages per file</label><input id="spNv" class="inp" type="number" min="1" value="2" inputmode="numeric"></div>
-    <div class="field" id="spR" hidden><label for="spRv">Ranges, one file each</label><input id="spRv" class="inp" placeholder="For example 1-3; 4-6; 7" autocomplete="off"></div>
+  if (!S.pages.length) { pickThen(() => openSplit()); return; }
+  closeEditor(false);
+  const N = S.pages.length; const COLS = ['#0a84ff', '#ff9500', '#34c759', '#af52de', '#ff2d55', '#30b0c7', '#ffcc00', '#8e8e93'];
+  const st = Object.assign({ mode: N > 1 ? 'each' : 'each', n: Math.min(2, N), out: 'zip' }, lsGet('pdfmate.split', {}));
+  st.cuts = new Set(); st.ranges = ''; if (!['each', 'n', 'cuts', 'ranges'].includes(st.mode)) st.mode = 'each';
+  const base0 = fileName().replace(/\.pdf$/i, '');
+  const tile = (k, ic, t, d) => `<button class="sp-tile" data-m="${k}">${icon(ic)}<b>${t}</b><small>${d}</small></button>`;
+  const sh = sheet(`<h2>Split PDF</h2><p class="sub">${esc(base0)} has ${N} page${N > 1 ? 's' : ''}. Choose how to cut it into separate PDFs. Your open document is not changed.</p>
+    <div class="flabel">How do you want to split it?</div>
+    <div class="sp-tiles">${tile('each', 'blank', 'Every page', 'One PDF per page')}${tile('n', 'grid', 'Every few pages', 'Same number of pages in each')}${tile('cuts', 'cut', 'Where I click', 'Click the scissors between pages')}${tile('ranges', 'edit', 'Custom ranges', 'Type the page numbers you want')}</div>
+    <div class="sp-opt" data-o="n" hidden><label>Pages in each PDF <span class="stepper pr-step"><button type="button" data-st="-1">−</button><input id="spN" class="inp" inputmode="numeric" value="${st.n}"><button type="button" data-st="1">+</button></span></label></div>
+    <div class="sp-opt" data-o="cuts" hidden><small class="sub">Click ✂ between two pages to cut there. Click again to join them back.</small></div>
+    <div class="sp-opt" data-o="ranges" hidden><input id="spR" class="inp" placeholder="For example 1-3; 4-8; 9-${N}" autocomplete="off"><small class="sub" id="spRe">Separate PDFs with a semicolon. Page numbers 1 to ${N}.</small></div>
+    <div class="sp-prev" aria-label="Preview of how the pages are split"></div>
+    <div class="sp-files"></div>
+    <div class="field" style="margin-top:12px"><span class="flabel">When it is done</span><div class="seg" role="group"><button data-out="zip">Download as one zip</button><button data-out="tabs">Open each in a new tab</button></div></div>
+    <div class="field"><label for="spBase">File names start with</label><input id="spBase" class="inp" value="${esc(base0)}" autocomplete="off"></div>
+    <p class="mg-sum" id="spSum"></p>
     <div class="progress" hidden><i></i></div>
-    <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go>${icon('split')} Split</button></div>`);
-  sh.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { mode = b.dataset.m; sh.querySelectorAll('[data-m]').forEach((z) => z.setAttribute('aria-pressed', z === b)); sh.querySelector('#spN').hidden = mode !== 'n'; sh.querySelector('#spR').hidden = mode !== 'ranges'; });
-  sh.querySelector('[data-x]').onclick = closeSheet;
-  sh.querySelector('[data-go]').onclick = async () => {
-    const N = S.pages.length; let groups = [];
-    if (mode === 'each') groups = S.pages.map((p) => [p]);
-    else if (mode === 'n') { const k = Math.max(1, +sh.querySelector('#spNv').value || 1); for (let i = 0; i < N; i += k) groups.push(S.pages.slice(i, i + k)); }
-    else { for (const part of sh.querySelector('#spRv').value.split(';').map((x) => x.trim()).filter(Boolean)) { const idx = parseRange(part, N); if (!idx) { toast(`"${part}" is not a valid range`, { err: true }); return; } groups.push(idx.map((i) => S.pages[i])); } }
-    if (!groups.length) { toast('Enter at least one range', { err: true }); return; }
-    const base = fileName().replace(/\.pdf$/i, ''); const pr = sh.querySelector('.progress'); pr.hidden = false; const bar = pr.querySelector('i');
-    sh.querySelectorAll('.acts .btn').forEach((b) => b.disabled = true);
-    try {
-      const files = []; const w = String(groups.length).length;
-      for (let i = 0; i < groups.length; i++) { const bytes = await buildPdf(groups[i]); files.push({ name: `${base}-${String(i + 1).padStart(Math.max(2, w), '0')}.pdf`, data: bytes }); bar.style.width = Math.round((i + 1) / groups.length * 100) + '%'; }
-      downloadBlob(makeZip(files), `${base}-split.zip`); closeSheet(); toast(`Split into ${files.length} PDFs`);
-    } catch (e) { console.error(e); toast('Could not split the document', { err: true }); sh.querySelectorAll('.acts .btn').forEach((b) => b.disabled = false); }
+    <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go>${icon('split')} Split</button></div>`, { wide: true });
+  sh.classList.add('mg', 'sp');
+  const prev = sh.querySelector('.sp-prev');
+  const groups = () => {
+    if (st.mode === 'each') return S.pages.map((_, i) => [i]);
+    if (st.mode === 'n') { const k = clamp(parseInt(st.n, 10) || 1, 1, N); const g = []; for (let i = 0; i < N; i += k) g.push(Array.from({ length: Math.min(k, N - i) }, (_, j) => i + j)); return g; }
+    if (st.mode === 'cuts') { const g = [[]]; for (let i = 0; i < N; i++) { g[g.length - 1].push(i); if (st.cuts.has(i) && i < N - 1) g.push([]); } return g; }
+    const out = []; for (const part of st.ranges.split(';').map((x) => x.trim()).filter(Boolean)) { const idx = parseRange(part, N); if (!idx || !idx.length) return { bad: part }; out.push(idx); } return out;
   };
+  const label = (g) => { const runs = []; let s0 = g[0], p = g[0]; for (const i of g.slice(1).concat([null])) { if (i === p + 1) { p = i; continue; } runs.push(s0 === p ? `${s0 + 1}` : `${s0 + 1}-${p + 1}`); s0 = p = i; } return (g.length > 1 ? 'pages ' : 'page ') + runs.join(', '); };
+  // thumbnails, drawn lazily
+  prev.innerHTML = S.pages.map((p, i) => `<div class="sp-pg" data-i="${i}"><span class="sp-th"><canvas width="1" height="1"></canvas></span><span class="sp-n">${i + 1}</span>${i < N - 1 ? `<button class="sp-cut" data-cut="${i}" title="Cut after page ${i + 1}" aria-label="Cut after page ${i + 1}">✂</button>` : ''}</div>`).join('');
+  const io = new IntersectionObserver((ents) => { for (const e of ents) if (e.isIntersecting && !e.target._d) { e.target._d = true; io.unobserve(e.target); const p = S.pages[+e.target.dataset.i]; const g = geo(p); basePageBitmap(p, Math.min(120 / g.w, 160 / g.h)).then((b) => { const c = e.target.querySelector('canvas'); c.width = b.width; c.height = b.height; c.getContext('2d').drawImage(b, 0, 0); }).catch(() => {}); } }, { root: prev, rootMargin: '200px' });
+  prev.querySelectorAll('.sp-pg').forEach((el) => io.observe(el));
+  const paint = () => {
+    sh.querySelectorAll('[data-m]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.m === st.mode));
+    sh.querySelectorAll('[data-o]').forEach((o) => { o.hidden = o.dataset.o !== st.mode; });
+    sh.querySelectorAll('[data-out]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.out === st.out));
+    prev.classList.toggle('cutting', st.mode === 'cuts');
+    const g = groups(); const bad = g.bad; const go = sh.querySelector('[data-go]'); const sum = sh.querySelector('#spSum'); const files = sh.querySelector('.sp-files');
+    const re = sh.querySelector('#spRe'); if (re) { re.textContent = bad ? `"${bad}" is not a valid range. Use page numbers 1 to ${N}.` : `Separate PDFs with a semicolon. Page numbers 1 to ${N}.`; re.style.color = bad ? 'var(--danger)' : ''; }
+    const owner = new Map(); if (!bad) g.forEach((grp, k) => grp.forEach((i) => { if (!owner.has(i)) owner.set(i, k); }));
+    prev.querySelectorAll('.sp-pg').forEach((el) => { const i = +el.dataset.i; const k = owner.get(i); el.style.setProperty('--gc', k == null ? 'transparent' : COLS[k % COLS.length]); el.classList.toggle('none', k == null); el.classList.toggle('gap', k != null && owner.get(i + 1) !== k && i < N - 1); const ct = el.querySelector('.sp-cut'); if (ct) ct.setAttribute('aria-pressed', st.cuts.has(i)); el.querySelector('.sp-n').textContent = k == null ? `${i + 1}` : `${i + 1}`; });
+    const ok = !bad && g.length > 0 && !(st.mode === 'cuts' && g.length < 2) && !(st.mode === 'ranges' && !g.length);
+    go.disabled = !ok; go.innerHTML = `${icon('split')} ${ok ? `Make ${g.length} PDF${g.length > 1 ? 's' : ''}` : 'Split'}`;
+    const base = sh.querySelector('#spBase').value.trim() || base0; const w = Math.max(2, String(g.length || 1).length);
+    files.innerHTML = bad || !g.length ? '' : g.slice(0, 60).map((grp, k) => `<span class="sp-file"><i style="background:${COLS[k % COLS.length]}"></i><b>${esc(base)}-${String(k + 1).padStart(w, '0')}.pdf</b><small>${label(grp)}</small></span>`).join('') + (g.length > 60 ? `<span class="sp-file"><small>and ${g.length - 60} more</small></span>` : '');
+    if (bad) sum.textContent = 'Fix the ranges above to continue.';
+    else if (st.mode === 'cuts' && g.length < 2) sum.textContent = 'Click ✂ between pages to choose where to cut.';
+    else if (st.mode === 'ranges' && !g.length) sum.textContent = 'Type the page ranges you want, one PDF per range.';
+    else { const used = owner.size; sum.innerHTML = `<b>${g.length} PDF${g.length > 1 ? 's' : ''}</b> will be made from ${used} of ${N} page${N > 1 ? 's' : ''}${used < N ? ` (pages not in any range are left out)` : ''}, then ${st.out === 'zip' ? (g.length > 1 ? 'downloaded together in one zip file' : 'downloaded') : `opened in ${g.length} new tab${g.length > 1 ? 's' : ''}`}.`; }
+  };
+  sh.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.m) { st.mode = b.dataset.m; paint(); if (st.mode === 'ranges') sh.querySelector('#spR').focus(); }
+    else if (b.dataset.st) { st.n = clamp((parseInt(st.n, 10) || 1) + +b.dataset.st, 1, N); sh.querySelector('#spN').value = st.n; paint(); }
+    else if (b.dataset.cut != null) { const i = +b.dataset.cut; st.cuts.has(i) ? st.cuts.delete(i) : st.cuts.add(i); if (st.mode !== 'cuts') st.mode = 'cuts'; paint(); }
+    else if (b.dataset.out) { st.out = b.dataset.out; paint(); }
+    else if (b.hasAttribute('data-x')) { io.disconnect(); closeSheet(); }
+    else if (b.hasAttribute('data-go')) run();
+  });
+  sh.addEventListener('input', (e) => { if (e.target.id === 'spN') { st.n = e.target.value; paint(); } else if (e.target.id === 'spR') { st.ranges = e.target.value; paint(); } else if (e.target.id === 'spBase') paint(); });
+  async function run() {
+    const g = groups(); if (g.bad || !g.length) return; lsSet('pdfmate.split', { mode: st.mode, n: st.n, out: st.out });
+    const base = (sh.querySelector('#spBase').value.trim() || base0).replace(/[\\/:*?"<>|]+/g, '-'); const w = Math.max(2, String(g.length).length);
+    if (st.out === 'tabs') {
+      io.disconnect(); closeSheet(); saveTab(); const back = WS.active;
+      g.forEach((grp, k) => { const t = blankTab(); t.name = `${base}-${String(k + 1).padStart(w, '0')}`; t.pages = grp.map((i) => { const c = JSON.parse(JSON.stringify(S.pages[i])); c.id = uid('p'); c.annots.forEach((a) => { a.id = uid('a'); }); return c; }); t.last = JSON.stringify({ pages: t.pages, vals: [] }); t.dirty = true; WS.list.push(t); });
+      WS.active = -1; loadTab(back); renderTabs(); scheduleSave(); toast(`Opened ${g.length} new tab${g.length > 1 ? 's' : ''}. Drag tabs to reorder them.`, { ms: 3600 }); return;
+    }
+    const pr = sh.querySelector('.progress'); pr.hidden = false; const bar = pr.querySelector('i'); sh.querySelectorAll('.acts .btn').forEach((x) => x.disabled = true);
+    try {
+      const files = [];
+      for (let k = 0; k < g.length; k++) { const bytes = await buildPdf(g[k].map((i) => S.pages[i])); files.push({ name: `${base}-${String(k + 1).padStart(w, '0')}.pdf`, data: bytes }); bar.style.width = Math.round((k + 1) / g.length * 100) + '%'; }
+      if (files.length === 1) downloadBlob(new Blob([files[0].data], { type: 'application/pdf' }), files[0].name); else downloadBlob(makeZip(files), `${base}-split.zip`);
+      io.disconnect(); closeSheet(); toast(files.length === 1 ? `Saved ${files[0].name}` : `Split into ${files.length} PDFs, saved as ${base}-split.zip`, { ms: 3600 });
+    } catch (err) { console.error(err); toast('Could not split the document', { err: true }); sh.querySelectorAll('.acts .btn').forEach((x) => x.disabled = false); pr.hidden = true; }
+  }
+  paint();
 }
+// Start-screen helper: choose a file, open it, then run the tool.
+function pickThen(fn) { const i = document.createElement('input'); i.type = 'file'; i.accept = 'application/pdf,.pdf'; i.onchange = async () => { if (!i.files[0]) return; await addFiles([i.files[0]]); if (S.pages.length) fn(); }; i.click(); }
 function placeGenerated(gen, makeFor) {
   for (const p of S.pages) p.annots = p.annots.filter((a) => a.gen !== gen);
   S.pages.forEach((p, i) => { const a = makeFor(p, i); if (a) { a.gen = gen; p.annots.push(a); } });
@@ -6036,6 +6092,7 @@ $('#eBlank').addEventListener('click', () => openNewPdf());
 $('#eDesign').addEventListener('click', () => openDesign());
 $('#eNotes').addEventListener('click', () => openNotebooks());
 $('#eMerge').addEventListener('click', () => openMerge());
+$('#eSplit').addEventListener('click', () => openSplit());
 $('#btnNotes').addEventListener('click', () => openNotebooks());
 $('#eScan').addEventListener('click', startScan);
 $('#fileOpen').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; openFilesInTabs(f); });

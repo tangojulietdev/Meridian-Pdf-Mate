@@ -1078,6 +1078,14 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 .mg-btns{display:flex;gap:2px;flex:none}.mg-btns .tbtn{width:32px;height:32px}.mg-btns .tbtn:disabled{opacity:.3}
 .mg-where button{white-space:nowrap}.mg-after{margin-top:8px;font-size:13.5px}.mg-sum{margin:10px 0 0;font-size:13.5px;color:var(--label-2);line-height:1.5}.mg-sum b{color:var(--label)}
 @media (max-width:760px){.mg-where{flex-wrap:wrap}.mg-where button{flex:1 1 45%}.mg-hint{display:none}.mg-card{gap:7px}.mg-th{width:36px;height:48px}}
+.sp-tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 10px}.sp-tile{display:flex;flex-direction:column;align-items:flex-start;gap:3px;padding:12px;border-radius:14px;border:1.5px solid var(--sep);background:var(--fill);color:var(--label);font:inherit;text-align:left;cursor:pointer;transition:border-color .15s,background .15s}.sp-tile svg.i{width:22px;height:22px;color:var(--accent);margin-bottom:4px}.sp-tile b{font-size:13.5px}.sp-tile small{font-size:11.5px;color:var(--label-2);line-height:1.35}.sp-tile[aria-pressed="true"]{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--fill));box-shadow:0 0 0 3px var(--accent-soft)}
+.sp-opt{margin:0 0 10px;font-size:13.5px}.sp-opt .stepper{display:inline-flex;vertical-align:middle;margin-left:8px}.sp-opt .stepper .inp{width:56px;text-align:center}.sp-opt small{display:block;margin-top:4px}
+.sp-prev{display:flex;flex-wrap:wrap;gap:6px 0;max-height:min(34vh,300px);overflow:auto;padding:6px 4px;border-radius:12px;background:var(--fill)}
+.sp-pg{position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;padding:6px 6px 4px;margin-right:2px;border-bottom:3px solid var(--gc);transition:border-color .15s}.sp-pg.gap{margin-right:14px}.sp-pg.none{opacity:.35}
+.sp-th{width:60px;height:80px;display:grid;place-items:center;background:#fff;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.2);overflow:hidden}.sp-th canvas{max-width:100%;max-height:100%}.sp-n{font-size:11px;color:var(--label-2);font-weight:600}
+.sp-cut{position:absolute;right:-12px;top:34px;z-index:2;width:22px;height:22px;border-radius:11px;border:1px solid var(--sep);background:var(--pill);color:var(--label-3);font-size:12px;line-height:1;cursor:pointer;display:none;place-items:center;padding:0}.sp-prev.cutting .sp-cut{display:grid}.sp-cut:hover{color:var(--accent);border-color:var(--accent)}.sp-cut[aria-pressed="true"]{background:var(--danger);border-color:var(--danger);color:#fff}
+.sp-files{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;max-height:110px;overflow:auto}.sp-file{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--fill);font-size:12px}.sp-file i{width:9px;height:9px;border-radius:50%}.sp-file small{color:var(--label-2)}
+@media (max-width:760px){.sp-tiles{grid-template-columns:1fr 1fr}.sp-cut{display:grid}}
 </style>
 </head>
 <body>
@@ -1156,6 +1164,7 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
           <div class="acts">
             <button class="btn primary" id="eOpen">Choose PDF</button>
             <button class="btn" id="eMerge">Merge PDFs</button>
+            <button class="btn" id="eSplit">Split PDF</button>
             <button class="btn" id="ePhotos">Photos to PDF</button>
             <button class="btn" id="eScan">Scan</button>
             <button class="btn" id="eBlank">New blank PDF</button>
@@ -1212,6 +1221,6 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 <input type="file" id="fileAdd" accept="application/pdf,.pdf,image/*" multiple hidden>
 <div id="layer"></div>
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=30"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>
