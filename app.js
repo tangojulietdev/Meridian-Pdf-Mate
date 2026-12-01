@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.25.1';
+const VERSION = '3.26.0';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -767,6 +767,7 @@ async function readFields(doc, o = {}) {
       for (const w of widgets) { if (!doc.widgets.has(w.page)) doc.widgets.set(w.page, []); doc.widgets.get(w.page).push({ ...w, field: fld }); }
     }
     // Comments made in other apps become editable here. Signed files are left as they are.
+    doc.xfaDyn = !!xfaRaw && !doc.fields.length;
     let per = null;
     if (o.imp && !signed) { try { per = importComments(ld); } catch (e) { console.warn('comment import', e); } }
     if (per || fixed) { try { doc.bytes = await ld.save({ useObjectStreams: true, updateFieldAppearances: false }); doc.reload = true; if (per) doc.impAnnots = per; } catch (e) { console.warn('form repair', e); } }
@@ -775,7 +776,7 @@ async function readFields(doc, o = {}) {
 async function addFiles(files, at = S.pages.length, o = {}) {
   files = [...files]; if (!files.length) return; let fi = -1;
   const t = toast(files.length > 1 ? `Opening ${files.length} files` : `Opening ${files[0].name}`, { spin: true, sticky: true });
-  const newPages = []; let firstName = null, formCount = 0, cmtCount = 0;
+  const newPages = []; let firstName = null, formCount = 0, cmtCount = 0, xfaNote = false;
   for (const f of files) {
     fi++;
     try {
@@ -792,7 +793,7 @@ async function addFiles(files, at = S.pages.length, o = {}) {
         if (!pdf) continue;
         const doc = { id: uid('d'), name: f.name, bytes, pdf, password: pw, fields: [], values: {}, widgets: new Map() };
         await readFields(doc, { imp: true }); if (pw) doc.encrypted = true; checkSigs(doc);
-        if (doc.reload) { delete doc.reload; try { pdf.loadingTask.destroy(); } catch (e) {} pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: doc.bytes.slice(), password: pw }).promise; doc.pdf = pdf; }
+        if (doc.reload || doc.xfaDyn) { delete doc.reload; pdf = await reopenPdf(doc, pdf); if (doc.xfaDyn) xfaNote = true; }
         formCount += doc.fields.length; if (doc.impAnnots) for (const v of doc.impAnnots.values()) cmtCount += v.length;
         S.docs.set(doc.id, doc);
         for (let i = 0; i < pdf.numPages; i++) {
@@ -822,6 +823,7 @@ async function addFiles(files, at = S.pages.length, o = {}) {
   if (wasEmpty && o.merge) toast(`Merged ${files.length} file${files.length > 1 ? 's' : ''} into one PDF: ${newPages.length} pages. Save to download it.`, { ms: 4000 });
   scheduleSave();
   if (cmtCount) toast(`${cmtCount} comment${cmtCount > 1 ? "s" : ""} opened as editable markup. Saving keeps them as comments.`, { ms: 4200 });
+  else if (xfaNote) toast('Adobe dynamic form. Fill it in and Save: it stays a working Adobe form. Markup and page changes are not saved in this kind of form.', { ms: 6500 });
   else if (formCount) toast(`This PDF has ${formCount} form field${formCount > 1 ? 's' : ''}. Tap a field to fill it.`, { ms: 4200 });
 }
 /* ---------- Merge PDFs: pick, order, choose where, merge ---------- */
@@ -1884,7 +1886,7 @@ async function ensureDoc(id, vals) {
     const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: bytes.slice(), password: b.password || undefined }).promise;
     const doc = { id, name: b.name, bytes, pdf, password: b.password || undefined, fields: [], values: {}, widgets: new Map() };
     await readFields(doc); checkSigs(doc, true); if (b.password) doc.encrypted = true; if (vals) doc.values = vals;
-    if (doc.reload) { delete doc.reload; try { pdf.loadingTask.destroy(); } catch (e) {} doc.pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: doc.bytes.slice(), password: doc.password }).promise; }
+    if (doc.reload || doc.xfaDyn) { delete doc.reload; await reopenPdf(doc, pdf); }
     S.docs.set(id, doc); if (!NB_SRC.has(id)) stored.add(id);
     if (doc.values[EDK] && Object.keys(doc.values[EDK]).length) await rebuildDoc(doc);
     return true;
@@ -2223,10 +2225,48 @@ function drawOverlay(p, el = pageEl(p.id)) {
 
 /* ---------- Inline form fields ---------- */
 function fieldValue(doc, f) { return Object.prototype.hasOwnProperty.call(doc.values, f.name) ? doc.values[f.name] : f.value; }
+/* 3.26: dynamic Adobe LiveCycle forms (pure XFA). pdf.js lays them out as HTML; the file is saved back with the entries in its XFA data */
+const XFK = '\u0001xfa';
+async function reopenPdf(doc, old) {
+  try { old.loadingTask.destroy(); } catch (e) {}
+  const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: doc.bytes.slice(), password: doc.password, enableXfa: !!doc.xfaDyn }).promise; doc.pdf = pdf;
+  if (doc.xfaDyn && !pdf.isPureXfa) doc.xfaDyn = false;
+  if (doc.xfaDyn) { const v = doc.values[XFK]; if (v) for (const k in v) pdf.annotationStorage.setValue(k, v[k]); }
+  return pdf;
+}
+function xfaStore(doc) {
+  const st = doc.pdf.annotationStorage;
+  return { getValue: (id, d) => st.getValue(id, d), setValue: (id, v) => { st.setValue(id, v); (doc.values[XFK] || (doc.values[XFK] = {}))[id] = v; setDirty(true); scheduleSave(); } };
+}
+const XFA_LINKS = { getDestinationHash: () => '#', getAnchorUrl: () => '#', addLinkAttributes(a, url) { if (/^(https?:|mailto:)/i.test(url || '')) { a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; } }, eventBus: null };
+async function drawXfa(p, el, lay, doc) {
+  lay.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none'; const tok = (el._xt = (el._xt || 0) + 1);
+  try {
+    const pg = await doc.pdf.getPage(p.index + 1); const html = await pg.getXfa(); if (el._xt !== tok || !html) return;
+    const div = document.createElement('div'); div.className = 'xfaLayer'; lay.innerHTML = ''; lay.appendChild(div);
+    pdfjsLib.XfaLayer.render({ viewport: pg.getViewport({ scale: S.zoom }).clone({ dontFlip: true }), div, xfaHtml: html, annotationStorage: xfaStore(doc), linkService: XFA_LINKS, intent: 'display' });
+  } catch (e) { console.warn('xfa page', e); }
+}
+async function printXfa(doc) {
+  const t = toast('Preparing to print', { spin: true, sticky: true });
+  try {
+    const css = await (await fetch('vendor/xfa_layer.css')).text(); const f = document.createElement('iframe');
+    Object.assign(f.style, { position: 'fixed', right: 0, bottom: 0, width: 0, height: 0, border: 0 }); document.body.appendChild(f);
+    const d = f.contentDocument; const pg1 = await doc.pdf.getPage(1); const v1 = pg1.getViewport({ scale: 1 });
+    d.open(); d.write(`<!doctype html><html><head><style>${css}@page{size:${v1.width}pt ${v1.height}pt;margin:0}html,body{margin:0}.pp{position:relative;width:${v1.width}pt;height:${v1.height}pt;overflow:hidden;break-after:page}.xfaLayer{transform:scale(1.3333)!important}</style></head><body></body></html>`); d.close();
+    for (let i = 1; i <= doc.pdf.numPages; i++) {
+      const pg = await doc.pdf.getPage(i); const box = d.createElement('div'); box.className = 'pp'; const div = d.createElement('div'); div.className = 'xfaLayer'; box.appendChild(div); d.body.appendChild(box);
+      pdfjsLib.XfaLayer.render({ viewport: pg.getViewport({ scale: 1 }).clone({ dontFlip: true }), div, xfaHtml: await pg.getXfa(), annotationStorage: doc.pdf.annotationStorage, linkService: XFA_LINKS, intent: 'print' });
+    }
+    t.remove(); await new Promise((r) => setTimeout(r, 300)); f.contentWindow.focus(); f.contentWindow.print(); setTimeout(() => f.remove(), 60000);
+  } catch (e) { t.remove(); console.error(e); toast('Could not print this form', { err: true }); }
+}
+const xfaDocOf = (list) => { const d = list.length && list[0].kind === 'pdf' && S.docs.get(list[0].docId); return d && d.xfaDyn ? d : null; };
 function drawForm(p, el = pageEl(p.id)) {
   if (!el) return; const lay = el.querySelector('.formlayer'); lay.innerHTML = '';
   if (p.kind !== 'pdf') return;
-  const doc = S.docs.get(p.docId); const ws = doc && doc.widgets.get(p.index); if (!ws || !ws.length) return;
+  const doc = S.docs.get(p.docId); if (doc && doc.xfaDyn && doc.pdf.isPureXfa) { drawXfa(p, el, lay, doc); return; }
+  const ws = doc && doc.widgets.get(p.index); if (!ws || !ws.length) return;
   const g = geo(p); const Z = S.zoom;
   lay.style.cssText = 'position:absolute;inset:0;z-index:2;pointer-events:none';
   for (const w of ws) {
@@ -4940,6 +4980,11 @@ async function isHeavyPage(p) {
   return pst(p).ops > 25000;
 }
 async function buildPdf(list, onProgress, opts = {}) {
+  if (list.some((p) => p.kind === 'pdf' && (S.docs.get(p.docId) || {}).xfaDyn)) {
+    const d = xfaDocOf(list); const whole = d && list.length === d.pdf.numPages && list.every((p, i) => p.docId === d.id && p.index === i);
+    if (!whole) throw new Error('This is a dynamic Adobe form. It can only be saved whole, as one file, without page changes.');
+    return await d.pdf.saveDocument();
+  }
   const out = await PL.PDFDocument.create();
   out.setProducer('Meridian PDF Mate by Tango Juliet Dev'); out.setCreator('Meridian PDF Mate');
   const fontCache = {}; const font = async (k = 'helv', b = 0) => { const i = +b || 0; const key = k + i; if (!fontCache[key]) fontCache[key] = await out.embedFont(PL.StandardFonts[(FONT_KEYS[k] || FONT_KEYS.helv)[i]]); return fontCache[key]; };
@@ -5375,6 +5420,7 @@ async function finishPrint(bytes, o) {
 }
 function openPrint() {
   if (!S.pages.length) return; closeEditor(false);
+  { const d = xfaDocOf(S.pages); if (d && S.pages.every((p) => p.docId === d.id)) { printXfa(d); return; } }
   const nSel = S.selPages.size; const st = Object.assign({ sides: 'one', bind: 'long', layout: 'normal', nup: 2, paper: 'doc', content: 'all', gray: false, label: false, borders: false, collate: true }, lsGet('pdfmate.print', {}));
   let scope = nSel ? 'sel' : 'all', sides = st.sides, bind = st.bind, layout = st.layout;
   const cur = Math.min(S.current, S.pages.length - 1) + 1;

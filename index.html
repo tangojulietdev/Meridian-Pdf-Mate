@@ -1111,6 +1111,8 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 [data-tip]:hover::after{display:none!important;content:none!important}
 @media (hover:none){.xtip{display:none}}
 </style>
+<link rel="stylesheet" href="vendor/xfa_layer.css">
+<style>.formlayer .xfaLayer input,.formlayer .xfaLayer select,.formlayer .xfaLayer textarea,.formlayer .xfaLayer button,.formlayer .xfaLayer a{pointer-events:auto}.formlayer .xfaLayer{background:#fff}</style>
 </head>
 <body>
 <div class="app no-sidebar" id="app">
@@ -1245,6 +1247,6 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 <input type="file" id="fileAdd" accept="application/pdf,.pdf,image/*" multiple hidden>
 <div id="layer"></div>
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=36"></script>
+<script type="module" src="app.js?v=37"></script>
 </body>
 </html>
