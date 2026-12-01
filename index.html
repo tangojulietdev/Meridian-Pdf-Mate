@@ -197,6 +197,15 @@ button.ff,button.ff:focus{background:#e2edfc}button.ff:hover{background:#d3e4fb}
 button.ff svg.i{width:85%;height:85%;stroke-width:2.6;color:#000}
 textarea.ff{padding-top:2px;white-space:pre-wrap}
 select.ff{padding:0 2px;appearance:auto}
+.dpk{position:fixed;z-index:9000;width:252px;padding:10px;border-radius:var(--r);background:var(--glass-strong);-webkit-backdrop-filter:blur(24px) saturate(1.6);backdrop-filter:blur(24px) saturate(1.6);box-shadow:var(--pop-shadow);color:var(--label);font-size:13px;animation:dpkIn .16s var(--ease)}
+@keyframes dpkIn{from{opacity:0;transform:translateY(-4px) scale(.98)}}
+.dpk button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;border-radius:7px}
+.dpk-h{display:flex;align-items:center;gap:2px;margin-bottom:6px}.dpk-h b{flex:1;text-align:center;font-weight:600}.dpk-h button{width:26px;height:26px;font-size:16px;color:var(--accent)}.dpk-h button:hover{background:var(--fill-hover)}
+.dpk-w,.dpk-g{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;text-align:center}.dpk-w span{font-size:11px;color:var(--label-3);padding:2px 0}
+.dpk-g button{height:30px;font-variant-numeric:tabular-nums}.dpk-g button:hover{background:var(--fill-hover)}.dpk-g .o{color:var(--label-3)}.dpk-g .t{color:var(--accent);font-weight:700}.dpk-g .s{background:var(--accent)!important;color:var(--accent-ink);font-weight:600}
+.dpk-f{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:8px;padding-top:8px;border-top:.5px solid var(--sep)}.dpk-f button{padding:5px 9px;color:var(--accent);font-weight:500}.dpk-f button:hover{background:var(--accent-soft)}.dpk-f .prim{background:var(--accent);color:var(--accent-ink)}.dpk-f .sub{font-size:11px;color:var(--label-3)}
+.dpk-t{display:flex;align-items:center;justify-content:center;gap:6px;padding:8px 0}.dpk-t select{font:inherit;font-size:18px;padding:4px 6px;border-radius:8px;border:.5px solid var(--sep-strong);background:var(--control);color:var(--label)}
+
 .ff-cal{position:absolute;z-index:3;pointer-events:auto;display:flex;align-items:center;justify-content:center;padding:1px;margin:0;border:0;border-radius:3px;background:transparent;color:#0a63d6;cursor:pointer}.ff-cal svg{width:100%;height:100%;max-width:15px;max-height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.ff-cal:hover{background:rgba(0,122,255,.16)}
 
 /* Text layer (from pdf.js viewer), find, selection bubble, hand */
@@ -1236,6 +1245,6 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 <input type="file" id="fileAdd" accept="application/pdf,.pdf,image/*" multiple hidden>
 <div id="layer"></div>
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=35"></script>
+<script type="module" src="app.js?v=36"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.25.0';
+const VERSION = '3.25.1';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -2278,16 +2278,49 @@ function drawForm(p, el = pageEl(p.id)) {
     lay.appendChild(node);
   }
 }
+// Our own date and time picker, anchored under the box. Native pickers open at the window corner in installed apps on Windows.
 function openPicker(btn, node, fm, done) {
-  const r = btn.getBoundingClientRect(); const pk = document.createElement('input'); pk.type = fm.kind;
-  Object.assign(pk.style, { position: 'fixed', left: r.left + 'px', top: r.bottom + 'px', width: '1px', height: '1px', opacity: 0, border: 0, padding: 0, zIndex: 9999 });
-  if (fm.kind === 'date') { const d = parseDatePic(node.value, fm.pic); if (d) pk.value = fmtDatePic(d, 'YYYY-MM-DD'); }
-  else if (/^\d{1,2}:\d{2}/.test(node.value)) pk.value = node.value.slice(0, 5).padStart(5, '0');
-  document.body.appendChild(pk); let gone = false; const kill = () => { if (!gone) { gone = true; setTimeout(() => pk.remove(), 200); } };
-  pk.addEventListener('change', () => { if (!pk.value) return; if (fm.kind === 'date') { const [y, m, d] = pk.value.split('-').map(Number); done(fmtDatePic(new Date(y, m - 1, d), fm.pic)); } else done(pk.value); kill(); });
-  pk.addEventListener('blur', kill);
-  try { pk.showPicker(); } catch (e) { pk.focus(); pk.click(); }
+  closePicker(); const pop = document.createElement('div'); pop.className = 'dpk'; pop.setAttribute('role', 'dialog');
+  const p2 = (n) => String(n).padStart(2, '0'); const today = new Date(); let sel = null, view;
+  if (fm.kind === 'date') { sel = parseDatePic(node.value, fm.pic); view = new Date((sel || today).getFullYear(), (sel || today).getMonth(), 1); }
+  const place = () => {
+    const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight, vw = innerWidth, vh = innerHeight;
+    let x = Math.min(Math.max(8, r.right - w), vw - w - 8), y = r.bottom + 6; if (y + h > vh - 8) y = Math.max(8, r.top - h - 6);
+    pop.style.left = x + 'px'; pop.style.top = y + 'px';
+  };
+  const fin = (t) => { done(t); closePicker(); node.focus(); };
+  const drawDate = () => {
+    const y = view.getFullYear(), m = view.getMonth(); const first = (new Date(y, m, 1).getDay() + 6) % 7; const start = new Date(y, m, 1 - first);
+    let cells = ''; for (let k = 0; k < 42; k++) { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + k); const cls = [d.getMonth() !== m ? 'o' : '', d.toDateString() === today.toDateString() ? 't' : '', sel && d.toDateString() === sel.toDateString() ? 's' : ''].join(' ').trim();
+      cells += `<button type="button" data-d="${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}" class="${cls}">${d.getDate()}</button>`; }
+    pop.innerHTML = `<div class="dpk-h"><button type="button" data-n="-12" aria-label="Previous year">«</button><button type="button" data-n="-1" aria-label="Previous month">‹</button><b>${view.toLocaleString('en', { month: 'long' })} ${y}</b><button type="button" data-n="1" aria-label="Next month">›</button><button type="button" data-n="12" aria-label="Next year">»</button></div>
+      <div class="dpk-w">${['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'].map((x) => `<span>${x}</span>`).join('')}</div><div class="dpk-g">${cells}</div>
+      <div class="dpk-f"><button type="button" data-clear>Clear</button><span class="sub">${esc(fm.pic)}</span><button type="button" data-today>Today</button></div>`;
+  };
+  const drawTime = () => {
+    const mt = String(node.value).match(/(\d{1,2}):(\d{2})/); const H = mt ? +mt[1] : today.getUTCHours(), M = mt ? +mt[2] : today.getUTCMinutes();
+    const opt = (n, v) => Array.from({ length: n }, (_, k) => `<option ${k === v ? 'selected' : ''}>${p2(k)}</option>`).join('');
+    pop.innerHTML = `<div class="dpk-h"><b>Time</b></div><div class="dpk-t"><select data-h aria-label="Hours">${opt(24, H)}</select><b>:</b><select data-m aria-label="Minutes">${opt(60, M)}</select></div>
+      <div class="dpk-f"><button type="button" data-clear>Clear</button><button type="button" data-now>Now UTC</button><button type="button" data-set class="prim">Set</button></div>`;
+  };
+  fm.kind === 'date' ? drawDate() : drawTime();
+  pop.addEventListener('pointerdown', (e) => e.stopPropagation());
+  pop.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.n) { view = new Date(view.getFullYear(), view.getMonth() + +b.dataset.n, 1); drawDate(); place(); return; }
+    if (b.dataset.d) { const [y, m, d] = b.dataset.d.split('-').map(Number); fin(fmtDatePic(new Date(y, m - 1, d), fm.pic)); return; }
+    if (b.hasAttribute('data-today')) { fin(fmtDatePic(today, fm.pic)); return; }
+    if (b.hasAttribute('data-clear')) { fin(''); return; }
+    if (b.hasAttribute('data-now')) { fin(`${p2(today.getUTCHours())}:${p2(today.getUTCMinutes())}`); return; }
+    if (b.hasAttribute('data-set')) fin(`${pop.querySelector('[data-h]').value}:${pop.querySelector('[data-m]').value}`);
+  });
+  pop.addEventListener('keydown', (e) => { if (e.key === 'Escape') { closePicker(); node.focus(); } });
+  document.body.appendChild(pop); place(); PICK = { pop, btn };
+  const sc = document.querySelector('#viewer') || window; PICK.off = () => sc.removeEventListener('scroll', closePicker, true);
+  sc.addEventListener('scroll', closePicker, true); setTimeout(() => document.addEventListener('pointerdown', closePicker, { once: true }), 0);
 }
+let PICK = null;
+function closePicker() { if (!PICK) return; const p = PICK; PICK = null; p.off && p.off(); p.pop.remove(); }
 function syncField(doc, f, src) { scheduleSave(); for (const n of $$(`.ff[data-field="${CSS.escape(f.name)}"]`)) if (n !== src && n.tagName !== 'BUTTON') n.value = doc.values[f.name]; }
 function refreshForms(doc) { for (const p of S.pages) if (p.docId === doc.id) drawForm(p); }
 
