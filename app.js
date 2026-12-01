@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.22.1';
+const VERSION = '3.23.0';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -687,11 +687,12 @@ async function readFields(doc, o = {}) {
     }
   } catch (e) { /* not fatal: no form support for this file */ }
 }
-async function addFiles(files, at = S.pages.length) {
-  files = [...files]; if (!files.length) return;
+async function addFiles(files, at = S.pages.length, o = {}) {
+  files = [...files]; if (!files.length) return; let fi = -1;
   const t = toast(files.length > 1 ? `Opening ${files.length} files` : `Opening ${files[0].name}`, { spin: true, sticky: true });
   const newPages = []; let firstName = null, formCount = 0, cmtCount = 0;
   for (const f of files) {
+    fi++;
     try {
       if (isPdf(f)) {
         const bytes = new Uint8Array(await f.arrayBuffer());
@@ -710,6 +711,7 @@ async function addFiles(files, at = S.pages.length) {
         formCount += doc.fields.length; if (doc.impAnnots) for (const v of doc.impAnnots.values()) cmtCount += v.length;
         S.docs.set(doc.id, doc);
         for (let i = 0; i < pdf.numPages; i++) {
+          if (o.ranges && o.ranges[fi] && !o.ranges[fi].has(i)) continue;
           const pg = await pdf.getPage(i + 1);
           newPages.push({ id: uid('p'), kind: 'pdf', docId: doc.id, index: i, view: pg.view.slice(), baseRot: pg.rotate || 0, rot: 0, annots: (doc.impAnnots && doc.impAnnots.get(i)) || [] });
         }
@@ -728,14 +730,121 @@ async function addFiles(files, at = S.pages.length) {
   if (!newPages.length) return;
   const wasEmpty = !S.pages.length;
   S.pages.splice(at, 0, ...newPages);
-  if (wasEmpty) { $('#docName').value = firstName || 'Untitled'; if (innerWidth > 760) setSidebar(true); }
+  if (wasEmpty) { $('#docName').value = (o.name && files.length > 1 ? o.name : firstName) || 'Untitled'; if (innerWidth > 760) setSidebar(true); }
   renderAll(); commit();
   if (wasEmpty) { setDirty(false); resetHistory(); updateChrome(); }
-  else { toast(`Added ${newPages.length} page${newPages.length > 1 ? 's' : ''}`); scrollToPage(at); }
+  else { toast(o.merge ? `Merged ${files.length} file${files.length > 1 ? 's' : ''}: ${newPages.length} page${newPages.length > 1 ? 's' : ''} added` : `Added ${newPages.length} page${newPages.length > 1 ? 's' : ''}`); scrollToPage(at); }
+  if (wasEmpty && o.merge) toast(`Merged ${files.length} file${files.length > 1 ? 's' : ''} into one PDF: ${newPages.length} pages. Save to download it.`, { ms: 4000 });
   scheduleSave();
   if (cmtCount) toast(`${cmtCount} comment${cmtCount > 1 ? "s" : ""} opened as editable markup. Saving keeps them as comments.`, { ms: 4200 });
   else if (formCount) toast(`This PDF has ${formCount} form field${formCount > 1 ? 's' : ''}. Tap a field to fill it.`, { ms: 4200 });
 }
+/* ---------- Merge PDFs: pick, order, choose where, merge ---------- */
+function mergeRange(txt, n) {
+  const t = String(txt || '').trim(); if (!t || /^all$/i.test(t)) return null; const set = new Set();
+  for (const part of t.split(/[,;\s]+/).filter(Boolean)) { const m = part.match(/^(\d+)(?:\s*[-–to]+\s*(\d+))?$/i); if (!m) return false; let a = +m[1], b = m[2] ? +m[2] : a; if (a > b) [a, b] = [b, a]; if (a < 1 || (n && b > n)) return false; for (let i = a; i <= b; i++) set.add(i - 1); }
+  return set.size ? set : false;
+}
+async function mergeThumb(it) {
+  try {
+    if (isImg(it.file)) { it.url = URL.createObjectURL(it.file); it.n = 1; return; }
+    const bytes = new Uint8Array(await it.file.arrayBuffer()); const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: bytes }).promise;
+    it.n = pdf.numPages; const pg = await pdf.getPage(1); const v = pg.getViewport({ scale: 1 }); const vp = pg.getViewport({ scale: 96 / v.width });
+    const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    await pg.render({ canvasContext: x, viewport: vp }).promise; it.url = c.toDataURL('image/jpeg', 0.8); try { pdf.loadingTask.destroy(); } catch (e) {}
+  } catch (e) { it.locked = e && e.name === 'PasswordException'; it.bad = !it.locked; }
+}
+function openMerge(preset) {
+  closeEditor(false);
+  const items = []; const has = S.pages.length > 0; const nm = $('#docName').value || 'this document';
+  let where = has ? 'end' : 'new', after = clamp((S.current || 0) + 1, 1, Math.max(1, S.pages.length));
+  const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.multiple = true; fileIn.accept = 'application/pdf,.pdf,image/*';
+  const sh = sheet(`<h2>Merge PDFs</h2><p class="sub">Add the files you want to combine, put them in order, then choose where they go. Everything stays on this device.</p>
+    <button class="mg-drop" type="button" data-add>${icon('merge')}<b>Add PDFs or photos</b><small>Click to choose files, or drop them here. You can pick many at once.</small></button>
+    <div class="mg-tools" hidden><span class="mg-hint">Drag ⋮⋮ or use the arrows to change the order.</span><span class="fv-sp"></span><button class="btn mg-small" data-sort>Sort A to Z</button><button class="btn mg-small" data-add>+ Add more</button></div>
+    <div class="mg-list" role="list"></div>
+    ${has ? `<div class="field"><span class="flabel">Where should they go?</span><div class="seg mg-where" role="group"><button data-w="end">At the end</button><button data-w="after">After page</button><button data-w="start">At the start</button><button data-w="new">New document</button></div>
+      <div class="mg-after" hidden><label>Insert after page <input class="inp" id="mgAfter" type="number" min="0" max="${S.pages.length}" value="${after}" style="width:80px;display:inline-block;margin:0 6px"> of ${S.pages.length}</label></div></div>` : ''}
+    <p class="mg-sum" id="mgSum"></p>
+    <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn primary" data-go disabled>${icon('merge')} Merge</button></div>`, { wide: true });
+  sh.classList.add('mg');
+  const list = sh.querySelector('.mg-list');
+  const total = () => items.reduce((s, it) => s + (it.range ? it.range.size : it.n || 0), 0);
+  const sum = () => {
+    const el = sh.querySelector('#mgSum'); const go = sh.querySelector('[data-go]'); const ok = items.length > 0 && !items.some((it) => it.rangeBad);
+    go.disabled = !ok; go.innerHTML = `${icon('merge')} ${items.length ? `Merge ${items.length} file${items.length > 1 ? 's' : ''}` : 'Merge'}`;
+    if (!items.length) { el.textContent = has ? `Nothing added yet. Files you add will be joined to ${nm}.` : 'Nothing added yet. Files you add will be joined into one new PDF, in the order shown.'; return; }
+    const pages = total(); const unknown = items.some((it) => !it.n);
+    const w = where === 'end' ? `at the end of ${nm}, after page ${S.pages.length}` : where === 'start' ? `at the start of ${nm}, before page 1` : where === 'after' ? (after ? `after page ${after} of ${nm}` : `at the start of ${nm}`) : 'into a new document in a new tab';
+    el.innerHTML = `<b>${unknown ? 'About ' : ''}${pages} page${pages === 1 ? '' : 's'}</b> from ${items.length} file${items.length > 1 ? 's' : ''} will be added ${esc(w)}, in this order.`;
+  };
+  const card = (it, i) => `<div class="mg-card${it.rangeBad ? ' bad' : ''}" role="listitem" data-i="${i}">
+    <span class="mg-grip" title="Drag to reorder" aria-hidden="true">⋮⋮</span><span class="mg-no">${i + 1}</span>
+    <span class="mg-th">${it.url ? `<img src="${it.url}" alt="">` : icon(it.locked ? 'lock' : 'blank')}</span>
+    <span class="mg-meta"><b title="${esc(it.file.name)}">${esc(it.file.name)}</b><small>${it.locked ? 'Password protected. You will be asked for the password when merging.' : it.bad ? 'Could not read this file. It will be skipped if it cannot be opened.' : it.n == null ? 'Reading...' : `${it.n} page${it.n > 1 ? 's' : ''} · ${it.file.size >= 1048576 ? (it.file.size / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(it.file.size / 1024)) + ' KB'}`}</small>
+      ${it.n > 1 ? `<span class="mg-range">${it.editing ? `<input class="inp" data-rg="${i}" placeholder="e.g. 1-3, 6" value="${esc(it.rangeTxt || '')}" aria-label="Pages to use from ${esc(it.file.name)}"><small>${it.rangeBad ? `Use page numbers 1 to ${it.n}, like 1-3, 6` : 'Leave empty for all pages'}</small>` : `<button class="mg-link" data-rge="${i}">${it.range ? `Pages ${esc(it.rangeTxt)} (${it.range.size} of ${it.n})` : 'All pages'} ▾</button>`}</span>` : ''}</span>
+    <span class="mg-btns"><button class="tbtn" data-up="${i}" ${i === 0 ? 'disabled' : ''} aria-label="Move up" title="Move up">${icon('up')}</button><button class="tbtn" data-dn="${i}" ${i === items.length - 1 ? 'disabled' : ''} aria-label="Move down" title="Move down">${icon('down')}</button><button class="tbtn" data-rm="${i}" aria-label="Remove" title="Remove">${icon('close')}</button></span></div>`;
+  const paint = () => { list.innerHTML = items.map(card).join(''); sh.querySelector('.mg-tools').hidden = !items.length; sh.querySelector('.mg-drop').classList.toggle('slim', items.length > 0); sum(); };
+  const addF = (files) => {
+    const ok = [...files].filter((f) => isPdf(f) || isImg(f)); const skip = files.length - ok.length; if (skip) toast(`${skip} file${skip > 1 ? 's are' : ' is'} not a PDF or photo and ${skip > 1 ? 'were' : 'was'} left out`, { err: true });
+    for (const f of ok) { const it = { file: f, n: null, id: uid('m') }; items.push(it); mergeThumb(it).then(paint); }
+    paint();
+  };
+  fileIn.onchange = () => { addF(fileIn.files); fileIn.value = ''; };
+  const mv = (from, to) => { if (to < 0 || to >= items.length) return; const [x] = items.splice(from, 1); items.splice(to, 0, x); paint(); const b = list.querySelector(`.mg-card[data-i="${to}"]`); if (b) b.scrollIntoView({ block: 'nearest' }); };
+  sh.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.hasAttribute('data-add')) fileIn.click();
+    else if (b.hasAttribute('data-x')) closeSheet();
+    else if (b.hasAttribute('data-sort')) { items.sort((a, c) => a.file.name.localeCompare(c.file.name, undefined, { numeric: true })); paint(); }
+    else if (b.dataset.up) mv(+b.dataset.up, +b.dataset.up - 1);
+    else if (b.dataset.dn) mv(+b.dataset.dn, +b.dataset.dn + 1);
+    else if (b.dataset.rm) { const [x] = items.splice(+b.dataset.rm, 1); if (x && x.url && x.url.startsWith('blob:')) URL.revokeObjectURL(x.url); paint(); }
+    else if (b.dataset.rge) { items[+b.dataset.rge].editing = true; paint(); const inp = list.querySelector(`[data-rg="${b.dataset.rge}"]`); if (inp) inp.focus(); }
+    else if (b.dataset.w) { where = b.dataset.w; sh.querySelectorAll('[data-w]').forEach((z) => z.setAttribute('aria-pressed', z === b)); sh.querySelector('.mg-after').hidden = where !== 'after'; if (where === 'after') sh.querySelector('#mgAfter').focus(); sum(); }
+    else if (b.hasAttribute('data-go')) go();
+  });
+  sh.addEventListener('input', (e) => {
+    if (e.target.id === 'mgAfter') { after = clamp(parseInt(e.target.value, 10) || 0, 0, S.pages.length); sum(); return; }
+    const i = e.target.dataset.rg; if (i == null) return; const it = items[+i]; it.rangeTxt = e.target.value; const r = mergeRange(it.rangeTxt, it.n); it.range = r || null; it.rangeBad = r === false; e.target.closest('.mg-card').classList.toggle('bad', it.rangeBad); const sm = e.target.nextElementSibling; if (sm) sm.textContent = it.rangeBad ? `Use page numbers 1 to ${it.n}, like 1-3, 6` : 'Leave empty for all pages'; sum();
+  });
+  sh.addEventListener('focusout', (e) => { const i = e.target.dataset && e.target.dataset.rg; if (i == null) return; setTimeout(() => { const it = items[+i]; if (it && !it.rangeBad) { it.editing = false; if (!it.range) it.rangeTxt = ''; paint(); } }, 120); });
+  sh.addEventListener('keydown', (e) => { const c = e.target.closest && e.target.closest('.mg-card'); if (c && e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const i = +c.dataset.i; mv(i, i + (e.key === 'ArrowUp' ? -1 : 1)); } });
+  ['dragenter', 'dragover'].forEach((ev) => sh.addEventListener(ev, (e) => { if (!e.dataTransfer || ![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); e.stopPropagation(); sh.classList.add('mg-over'); }));
+  sh.addEventListener('dragleave', (e) => { if (!sh.contains(e.relatedTarget)) sh.classList.remove('mg-over'); });
+  sh.addEventListener('drop', (e) => { if (!e.dataTransfer || !e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); sh.classList.remove('mg-over'); addF(e.dataTransfer.files); });
+  // drag to reorder: grip with mouse or touch, whole card with a mouse
+  let drag = null;
+  list.addEventListener('pointerdown', (e) => {
+    const c = e.target.closest('.mg-card'); if (!c || e.target.closest('button,input') || (e.pointerType !== 'mouse' && !e.target.closest('.mg-grip'))) return;
+    const cards = $$('.mg-card', list); drag = { c, i: +c.dataset.i, to: +c.dataset.i, y0: e.clientY, cards, rects: cards.map((x) => x.getBoundingClientRect()), on: false, pid: e.pointerId };
+    if (e.target.closest('.mg-grip')) e.preventDefault();
+  });
+  list.addEventListener('pointermove', (e) => {
+    if (!drag || e.pointerId !== drag.pid) return; const dy = e.clientY - drag.y0;
+    if (!drag.on) { if (Math.abs(dy) < 5) return; drag.on = true; drag.c.classList.add('mg-drag'); drag.cards.forEach((x) => { if (x !== drag.c) x.classList.add('mg-shift'); }); try { drag.c.setPointerCapture(drag.pid); } catch (er) {} }
+    e.preventDefault(); const { i, rects, cards } = drag; const h = rects[i].height + 8;
+    const d = clamp(dy, rects[0].top - rects[i].top, rects[rects.length - 1].bottom - rects[i].bottom); drag.c.style.transform = `translateY(${d}px)`;
+    const cy = rects[i].top + rects[i].height / 2 + d; let to = i;
+    const half = rects[i].height / 2; rects.forEach((r, k) => { const mid = r.top + r.height / 2; if (k < i && cy - half < mid) to = Math.min(to, k); if (k > i && cy + half > mid) to = Math.max(to, k); });
+    drag.to = to; cards.forEach((x, k) => { if (k === i) return; x.style.transform = k >= to && k < i ? `translateY(${h}px)` : k <= to && k > i ? `translateY(${-h}px)` : ''; });
+  });
+  const endDrag = () => { if (!drag) return; const d = drag; drag = null; if (!d.on) return; d.cards.forEach((x) => { x.style.transform = ''; x.classList.remove('mg-shift', 'mg-drag'); }); mv(d.i, d.to); };
+  list.addEventListener('pointerup', endDrag); list.addEventListener('pointercancel', endDrag);
+  async function go() {
+    if (!items.length || items.some((it) => it.rangeBad)) return;
+    const files = items.map((it) => it.file), ranges = items.map((it) => it.range || null);
+    items.forEach((it) => { if (it.url && it.url.startsWith('blob:')) URL.revokeObjectURL(it.url); });
+    closeSheet();
+    if (where === 'new' && S.pages.length) newTab();
+    const at = where === 'end' ? S.pages.length : where === 'start' ? 0 : where === 'after' ? clamp(after, 0, S.pages.length) : 0;
+    await addFiles(files, at, { ranges, merge: true, name: where === 'new' || !has ? 'Merged PDF' : null });
+  }
+  sh.querySelectorAll('[data-w]').forEach((z) => z.setAttribute('aria-pressed', z.dataset.w === where));
+  paint();
+  if (preset && preset.length) addF(preset); else setTimeout(() => fileIn.click(), 60);
+}
+
 function newBlank(at = S.pages.length, like) {
   const view = like ? (tr(like) % 180 ? [0, 0, like.view[3] - like.view[1], like.view[2] - like.view[0]] : [0, 0, like.view[2] - like.view[0], like.view[3] - like.view[1]]) : [0, 0, 595.28, 841.89];
   const np = { id: uid('p'), kind: 'blank', view, baseRot: 0, rot: 0, annots: [] }; if (defPaper() !== 'plain') np.paper = defPaper(); S.pages.splice(at, 0, np);
@@ -3328,7 +3437,7 @@ const CATS = [
   ['edit', 'Edit', 'edit', ['t:select', '|', 't:edittext', 't:objedit', '|', 't:text', 't:tbox', 'a:img', '|', 't:white', 't:crop']],
   ['forms', 'Forms', 'form', ['t:select', '|', 'f:text', 'f:multi', 'f:check', 'f:radio', 'f:drop', 'f:date', 'f:sign', '|', 'a:fdetect', 'a:fexisting', 'a:ftry', '|', 'a:forms']],
   ['fill', 'Fill & Sign', 'sign', ['t:select', '|', 'a:forms', 't:text', 't:tick', 't:cross', 'a:date', '|', 'a:sigs', 'g:sign', 'a:templates', '|', 'a:dsign', 'a:dids', 'a:dcheck']],
-  ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', 'a:sview', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', 'a:split', '|', 'a:pnum', 'a:wm']],
+  ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:merge', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', 'a:sview', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', 'a:split', '|', 'a:pnum', 'a:wm']],
   ['design', 'Design', 'design', ['a:design', '|', 'a:dsnew', 'a:dstpl', 'a:dscal', '|', 'a:dslib']],
   ['tools', 'Tools', 'lock', ['t:measure', 't:area', '|', 't:redact', 'a:protect', 'a:clean', '|', 'a:ocr', 'a:compare', '|', 'a:word', 'a:export', 'a:print', 'a:props']]
 ];
@@ -3344,7 +3453,7 @@ const RIB_ACT = {
   forms: ['Form fields', 'form', 'List and fill the form fields in this PDF', () => { const n = [...S.docs.values()].reduce((k, d) => k + d.fields.length, 0); if (!n) { toast('This PDF has no form fields. Use Add text, Tick and Cross to fill it.'); return; } openFormList(); }],
   date: ['Date', 'text', 'Place today\'s date', () => { const d = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase(); pickStamp({ text: d, color: '#000000', plain: true }); }],
   sigs: ['Signature', 'sign', 'Signatures and saved stamps', () => openLibrary()], templates: ['Templates', 'form', 'Ready-made forms and templates', () => openTemplates(), true],
-  blank: ['Blank page', 'blank', 'Insert a blank page after the current one', () => pageAction('blank')], addfile: ['Add file', 'merge', 'Add pages from another PDF or image', () => $('#fileAdd').click()], addphoto: ['Photos', 'photo', 'Add photos as pages', () => $('#fileImg').click(), true],
+  blank: ['Blank page', 'blank', 'Insert a blank page after the current one', () => pageAction('blank')], merge: ['Merge PDFs', 'merge', 'Combine several PDFs or photos: put them in order and choose where they go', () => openMerge()], addfile: ['Add file', 'merge', 'Add pages from another PDF or image', () => $('#fileAdd').click()], addphoto: ['Photos', 'photo', 'Add photos as pages', () => $('#fileImg').click(), true],
   scan: ['Scan', 'scan', 'Scan with the camera', () => startScan(), true], prot: ['Rotate', 'rotr', 'Rotate the current or selected pages', () => pageAction('rotr')], dupp: ['Duplicate', 'dup', 'Duplicate the current or selected pages', () => pageAction('dup')], delp: ['Delete', 'trash', 'Delete the current or selected pages', () => pageAction('del')],
   pnum: ['Page numbers', 'pagenum', 'Add page numbers', () => openPageNumbers()], wm: ['Watermark', 'watermark', 'Add a watermark', () => openWatermark()],
   split: ['Split', 'split', 'Split into separate PDFs', () => openSplit()], export: ['Export', 'download', 'Export pages as images or text', () => openExport()],
@@ -5926,6 +6035,7 @@ $('#ePhotos').addEventListener('click', () => $('#fileImg').click());
 $('#eBlank').addEventListener('click', () => openNewPdf());
 $('#eDesign').addEventListener('click', () => openDesign());
 $('#eNotes').addEventListener('click', () => openNotebooks());
+$('#eMerge').addEventListener('click', () => openMerge());
 $('#btnNotes').addEventListener('click', () => openNotebooks());
 $('#eScan').addEventListener('click', startScan);
 $('#fileOpen').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; openFilesInTabs(f); });
