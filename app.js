@@ -1,7 +1,7 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.24.0';
+const VERSION = '3.24.1';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -6130,8 +6130,8 @@ $('#tabList').addEventListener('contextmenu', (e) => {
 // One floating tooltip for every button. It lives on <body>, so scrolling rows and panels never clip it.
 {
   const tip = document.createElement('div'); tip.className = 'xtip'; tip.setAttribute('role', 'tooltip'); document.body.appendChild(tip);
-  let cur = null, t = 0;
-  const hide = () => { clearTimeout(t); cur = null; tip.classList.remove('on'); };
+  let cur = null, t = 0, lastOn = 0;
+  const hide = () => { clearTimeout(t); cur = null; if (tip.classList.contains('on')) lastOn = Date.now(); tip.classList.remove('on'); };
   const show = (el) => {
     const txt = el.dataset.tip; if (!txt || !el.isConnected) return; tip.textContent = txt; tip.classList.add('on');
     const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let y = r.bottom + 8; if (y + h > innerHeight - 6) y = r.top - h - 8;
@@ -6142,10 +6142,10 @@ $('#tabList').addEventListener('contextmenu', (e) => {
     const el = e.target.closest && e.target.closest('button, .zlbl, #pageInd, [data-tip]');
     if (!el || el.closest('.sheet, .menu, .fullview, .ds')) { if (cur) hide(); return; }
     if (!el.dataset.tip && el.title) { el.dataset.tip = el.title; el.removeAttribute('title'); }
-    if (el === cur) return; hide(); if (!el.dataset.tip) return; cur = el; t = setTimeout(() => { if (cur === el) show(el); }, tip.classList.contains('on') ? 60 : 380);
+    if (el === cur) return; hide(); if (!el.dataset.tip) return; cur = el; t = setTimeout(() => { if (cur === el) show(el); }, Date.now() - lastOn < 700 ? 80 : 1500);
   }, true);
   document.addEventListener('pointerout', (e) => { if (cur && (!e.relatedTarget || !cur.contains(e.relatedTarget))) hide(); }, true);
-  ['pointerdown', 'keydown', 'wheel'].forEach((ev) => document.addEventListener(ev, hide, true)); addEventListener('scroll', hide, true); addEventListener('blur', hide);
+  ['pointerdown', 'keydown', 'wheel'].forEach((ev) => document.addEventListener(ev, () => { hide(); lastOn = 0; }, true)); addEventListener('scroll', hide, true); addEventListener('blur', hide);
 }
 $('#tabList').addEventListener('auxclick', (e) => { const t = e.target.closest('.dtab'); if (t && e.button === 1) { e.preventDefault(); closeTab(+t.dataset.k); } });
 $('#tabList').addEventListener('keydown', (e) => { const t = e.target.closest('.dtab'); if (!t) return; const k = +t.dataset.k; if ((e.ctrlKey || e.metaKey) && e.shiftKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); const to = clamp(k + (e.key === 'ArrowRight' ? 1 : -1), 0, WS.list.length - 1); moveTab(k, to); const el = $(`#tabList .dtab[data-k="${to}"]`); if (el) el.focus(); return; } if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const n = (k + (e.key === 'ArrowRight' ? 1 : -1) + WS.list.length) % WS.list.length; switchTab(n); const el = $(`#tabList .dtab[data-k="${n}"]`); if (el) el.focus(); } else if (e.key === 'Delete') closeTab(k); });
