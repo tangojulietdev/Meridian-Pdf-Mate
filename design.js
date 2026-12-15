@@ -7,7 +7,7 @@ let C = null;            // helpers from app.js
 let D = null;            // the design
 const PH = new Map();    // photo runtime: id -> { id, name, w, h, blob, url, img, prev }
 let UI = null;
-const ST = { sel: null, ms: [], adj: null, edit: null, z: 1, fit: true, tab: 'templates', hist: [], fut: [], last: '', drag: null, guides: [], all: true, lf: 'all', gfxCat: 'all', tcat: 'all', sheet: false, insp: true, dpi: true, marq: null };
+const ST = { sel: null, ms: [], adj: null, edit: null, z: 1, fit: true, tab: 'templates', hist: [], fut: [], last: '', drag: null, guides: [], all: true, lf: 'all', gfxCat: 'all', tcat: 'all', sheet: false, insp: true, dpi: true, marq: null, stop: (() => { try { return localStorage.getItem('pdfmate.dsStop') === '1'; } catch (e) { return false; } })() };
 let CLIP = null;
 
 const uidd = (p = 'd') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -623,6 +623,11 @@ const CSS = `
 .ds-guide{position:absolute;background:#ff2d78;pointer-events:none}
 .ds-guide.v{width:1px;top:0;bottom:0}
 .ds-guide.h{height:1px;left:0;right:0}
+.ds-meas{position:absolute;pointer-events:none;z-index:6}.ds-meas.h{height:0;border-top:1px solid #ff2d78}.ds-meas.v{width:0;border-left:1px solid #ff2d78}
+.ds-meas.h::before,.ds-meas.h::after{content:'';position:absolute;top:-4px;width:1px;height:7px;background:#ff2d78}.ds-meas.h::before{left:0}.ds-meas.h::after{right:0}
+.ds-meas.v::before,.ds-meas.v::after{content:'';position:absolute;left:-4px;height:1px;width:7px;background:#ff2d78}.ds-meas.v::before{top:0}.ds-meas.v::after{bottom:0}
+.ds-meas span{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#ff2d78;color:#fff;font:600 10px/1 system-ui,sans-serif;padding:3px 5px;border-radius:4px;white-space:nowrap}
+.ds-meas.sz{border-color:#7b3fe4}.ds-meas.sz::before,.ds-meas.sz::after,.ds-meas.sz span{background:#7b3fe4}
 .ds-fbar{position:absolute;display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--glass-strong);-webkit-backdrop-filter:blur(20px);backdrop-filter:blur(20px);box-shadow:var(--pop-shadow);transform:translate(-50%,-100%);white-space:nowrap;z-index:2}
 .ds-fbar button{border:0;background:none;height:30px;min-width:30px;border-radius:9px;display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:0 7px;font-size:12px;font-weight:600}
 .ds-fbar button:hover{background:var(--fill-hover)}
@@ -966,7 +971,10 @@ function overlay() {
     if (!dragging) h += `<div class="ds-fbar" style="left:${bx}px;top:${top}px${below ? ';transform:translate(-50%,0)' : ''}">${fb}</div>`;
   }
   if (ST.marq) { const m = ST.marq; h += `<div class="ds-marq" style="left:${Math.min(m.x0, m.x1) * z}px;top:${Math.min(m.y0, m.y1) * z}px;width:${Math.abs(m.x1 - m.x0) * z}px;height:${Math.abs(m.y1 - m.y0) * z}px"></div>`; }
-  for (const g of ST.guides) h += g.v != null ? `<div class="ds-guide v" style="left:${(g.v + ox) * z}px"></div>` : `<div class="ds-guide h" style="top:${g.h * z}px"></div>`;
+  for (const g of ST.guides) {
+    if (g.v != null) h += `<div class="ds-guide v" style="left:${(g.v + ox) * z}px"></div>`; else if (g.h != null) h += `<div class="ds-guide h" style="top:${g.h * z}px"></div>`;
+    else { const a = Math.min(g.a, g.b), L = Math.abs(g.b - g.a); h += g.vert ? `<div class="ds-meas v${g.sz ? ' sz' : ''}" style="left:${(g.at + ox) * z}px;top:${a * z}px;height:${L * z}px"><span>${esc(g.lab)}</span></div>` : `<div class="ds-meas h${g.sz ? ' sz' : ''}" style="left:${(a + ox) * z}px;top:${g.at * z}px;width:${L * z}px"><span>${esc(g.lab)}</span></div>`; }
+  }
   const ta = UI.ov.querySelector('.ds-ta'); UI.ov.innerHTML = h; if (ta) UI.ov.appendChild(ta);
 }
 function gutters(pg) {
@@ -1081,7 +1089,7 @@ function onMove(e) {
     let mx = dx, my = dy; ST.guides = [];
     if (!e.altKey && d.its.every((i) => !i.rot)) { const bb = unionBox(d.its.map((i, k) => ({ x: d.org[k][0], y: d.org[k][1], w: i.w, h: i.h || 10 }))); const s = snapMove(d.its, bb.x + dx, bb.y + dy, bb.w, bb.h); mx = s.x - bb.x; my = s.y - bb.y; ST.guides = s.g; }
     d.its.forEach((i, k) => { i.x = d.org[k][0] + mx; i.y = d.org[k][1] + my; }); render();
-  } else if (d.k === 'size') { resizeTo(d, px, py, e.shiftKey); render(); }
+  } else if (d.k === 'size') { d.free = e.altKey; resizeTo(d, px, py, e.shiftKey); render(); }
   else if (d.k === 'rot') { let a = d.r0 + (Math.atan2(py - d.cy, px - d.cx) - d.a0) * 180 / Math.PI; a = ((a + 540) % 360) - 180; if (e.shiftKey) a = Math.round(a / 15) * 15; else for (const s of [-180, -90, 0, 90, 180]) if (Math.abs(a - s) < 3) a = s; it.rot = Math.round(a * 10) / 10; if (it.cell && it.t === 'frame') delete it.cell; render(); }
   else if (d.k === 'pan') { const ph = PH.get(it.ph.id); const { iw, ih } = innerBox(it); const R = coverRect(iw, ih, ...phWH(ph, it.ph), it.ph.z); const a = -(it.rot || 0) * Math.PI / 180; const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); it.ph.fx = R.w - iw > 0.5 ? clamp(d.fx - lx / (R.w - iw), 0, 1) : 0.5; it.ph.fy = R.h - ih > 0.5 ? clamp(d.fy - ly / (R.h - ih), 0, 1) : 0.5; render(); }
   else if (d.k === 'gut') {
@@ -1113,15 +1121,69 @@ function onUp(e) {
 function rehome(its) {
   for (const it of its) { const i = pageIdxOf(it); const p = partner(i); if (!p) continue; const c = it.x + it.w / 2; if ((p.dx > 0 && c > D.w) || (p.dx < 0 && c < 0)) { const pg = D.pages[i]; pg.items.splice(pg.items.indexOf(it), 1); it.x -= p.dx; delete it.cell; D.pages[p.j].items.push(it); if (selIds().includes(it.id)) D.cur = p.j; } }
 }
+/* Smart snapping, Canva style: page edges, centre and margins; other items' edges and centres; the layout gap beside a neighbour;
+   equal spacing between two neighbours; matching a neighbour's width or height. Hold Alt to place freely. */
+const mmTxt = (v) => (Math.round(v / PT * 10) / 10) + ' mm';
+function snapRefs(its) {
+  const pg = cur(); const W = D.w, H = D.h, m = pg.margin || 0;
+  const xs = [{ c: 0 }, { c: W / 2, mid: 1 }, { c: W }], ys = [{ c: 0 }, { c: H / 2, mid: 1 }, { c: H }];
+  if (m > 0.5) { xs.push({ c: m }, { c: W - m }); ys.push({ c: m }, { c: H - m }); }
+  const boxes = [];
+  for (const o of pg.items) { if (its.includes(o) || o.rot) continue; const b = { x: o.x, y: o.y, w: o.w, h: o.h || 10, fr: o.t === 'frame' }; boxes.push(b); xs.push({ c: b.x, b }, { c: b.x + b.w / 2, b, mid: 1 }, { c: b.x + b.w, b }); ys.push({ c: b.y, b }, { c: b.y + b.h / 2, b, mid: 1 }, { c: b.y + b.h, b }); }
+  return { xs, ys, boxes, gap: pg.gap || 0 };
+}
+const ovl = (a0, a1, b0, b1) => a0 < b1 - 0.01 && a1 > b0 + 0.01;
+// Best shift along one axis. lo/len: the box on this axis; o0/o1: its span on the other axis; refs: lines; boxes for gaps.
+function snapAxis(lo, len, o0, o1, refs, boxes, gap, T, vert) {
+  let best = null; const take = (d, g) => { if (Math.abs(d) < T && (!best || Math.abs(d) < Math.abs(best.d) - 0.01)) best = { d, g }; };
+  for (const off of [0, len / 2, len]) for (const r of refs) { if (off === len / 2 ? !r.mid && r.b : r.mid && r.b) continue; take(r.c - (lo + off), { line: r.c }); }
+  const P = vert ? (b) => [b.y, b.h, b.x, b.w] : (b) => [b.x, b.w, b.y, b.h];
+  const near = boxes.filter((b) => { const [, , q, ql] = P(b); return ovl(o0, o1, q, q + ql); });
+  if (gap > 0.5) for (const b of near) { const [p, pl, q, ql] = P(b); const m = (Math.max(o0, q) + Math.min(o1, q + ql)) / 2;
+    take(p - gap - len - lo, { meas: [p - gap, p, m], lab: mmTxt(gap) }); take(p + pl + gap - lo, { meas: [p + pl, p + pl + gap, m], lab: mmTxt(gap) }); }
+  // equal space between the nearest neighbour on each side
+  let L = null, R = null; for (const b of near) { const [p, pl] = P(b); if (p + pl <= lo + T && (!L || p + pl > L[0] + L[1])) L = [p, pl]; if (p >= lo + len - T && (!R || p < R[0])) R = [p, pl]; }
+  if (L && R) { const free = R[0] - (L[0] + L[1]) - len; if (free > 0) { const g = free / 2, t = L[0] + L[1] + g, m = (o0 + o1) / 2; take(t - lo, { meas: [L[0] + L[1], t, m], meas2: [t + len, R[0], m], lab: mmTxt(g) }); } }
+  return best;
+}
+function guideOf(best, vert, s0, s1) { const g = best.g; if (g.line != null) return vert ? { h: g.line } : { v: g.line }; const r = [{ vert, a: g.meas[0], b: g.meas[1], at: g.meas[2], lab: g.lab }]; if (g.meas2) r.push({ vert, a: g.meas2[0], b: g.meas2[1], at: g.meas2[2], lab: g.lab }); return r; }
 function snapMove(its, nx, ny, w, h) {
-  const T = 5 / ST.z; const W = D.w, H = D.h, m = cur().margin;
-  const xs = [0, W / 2, W, m, W - m], ys = [0, H / 2, H, m, H - m];
-  for (const o of cur().items) { if (its.includes(o) || o.rot) continue; xs.push(o.x, o.x + o.w / 2, o.x + o.w); ys.push(o.y, o.y + (o.h || 10) / 2, o.y + (o.h || 10)); }
-  let bx = null, by = null; const g = [];
-  for (const off of [0, w / 2, w]) for (const c of xs) { const dd = c - (nx + off); if (Math.abs(dd) < T && (bx == null || Math.abs(dd) < Math.abs(bx.d))) bx = { d: dd, c }; }
-  for (const off of [0, h / 2, h]) for (const c of ys) { const dd = c - (ny + off); if (Math.abs(dd) < T && (by == null || Math.abs(dd) < Math.abs(by.d))) by = { d: dd, c }; }
-  if (bx) { nx += bx.d; g.push({ v: bx.c }); } if (by) { ny += by.d; g.push({ h: by.c }); }
-  return { x: nx, y: ny, g };
+  const T = 6 / ST.z; const R = snapRefs(its); const gs = [];
+  const bx = snapAxis(nx, w, ny, ny + h, R.xs, R.boxes, R.gap, T, false); if (bx) nx += bx.d;
+  const by = snapAxis(ny, h, nx, nx + w, R.ys, R.boxes, R.gap, T, true); if (by) ny += by.d;
+  if (bx) gs.push(...[].concat(guideOf(bx, false))); if (by) gs.push(...[].concat(guideOf(by, true)));
+  if (ST.stop && its.some((i) => i.t === 'frame')) ({ nx, ny } = stopAt(R, nx, ny, w, h));
+  return { x: nx, y: ny, g: gs };
+}
+// "Frames stop at other frames": push the box out of any frame it overlaps, the short way, keeping the layout gap
+function stopAt(R, nx, ny, w, h) {
+  const gp = R.gap;
+  for (let k = 0; k < 4; k++) { let hit = false;
+    for (const b of R.boxes) { if (!b.fr) continue; if (!(ovl(nx, nx + w, b.x - gp, b.x + b.w + gp) && ovl(ny, ny + h, b.y - gp, b.y + b.h + gp))) continue; hit = true;
+      const opts = [[b.x - gp - w - nx, 0], [b.x + b.w + gp - nx, 0], [0, b.y - gp - h - ny], [0, b.y + b.h + gp - ny]]; opts.sort((a, c) => Math.hypot(...a) - Math.hypot(...c)); nx += opts[0][0]; ny += opts[0][1]; }
+    if (!hit) break; }
+  return { nx, ny };
+}
+function snapResize(d, it, hx, hy) {
+  const T = 6 / ST.z; const R = snapRefs([it]); const gs = []; const gp = R.gap;
+  const edge = (vert, dir) => {
+    const lo = vert ? it.y : it.x, len = vert ? it.h : it.w, o0 = vert ? it.x : it.y, o1 = o0 + (vert ? it.w : it.h); const E = dir > 0 ? lo + len : lo;
+    let best = null; const take = (d, g) => { if (Math.abs(d) < T && (!best || Math.abs(d) < Math.abs(best.d) - 0.01)) best = { d, g }; };
+    for (const r of (vert ? R.ys : R.xs)) if (!r.mid || !r.b) take(r.c - E, { line: r.c });
+    const P = vert ? (b) => [b.y, b.h, b.x, b.w] : (b) => [b.x, b.w, b.y, b.h];
+    for (const b of R.boxes) { const [p, pl, q, ql] = P(b); if (!ovl(o0, o1, q, q + ql)) continue; const m = (Math.max(o0, q) + Math.min(o1, q + ql)) / 2;
+      if (gp > 0.5) { if (dir > 0) take(p - gp - E, { meas: [p - gp, p, m], lab: mmTxt(gp) }); else take(p + pl + gp - E, { meas: [p + pl, p + pl + gp, m], lab: mmTxt(gp) }); } }
+    for (const b of R.boxes) { if (!b.fr) continue; const bl = vert ? b.h : b.w; take(dir > 0 ? lo + bl - E : lo + len - bl - E, { size: bl }); }
+    if (!best) return; const dd = best.d;
+    if (vert) { if (dir > 0) it.h += dd; else { it.y += dd; it.h -= dd; } } else { if (dir > 0) it.w += dd; else { it.x += dd; it.w -= dd; } }
+    if (best.g.size) gs.push({ sz: 1, vert, a: vert ? it.y : it.x, b: vert ? it.y + it.h : it.x + it.w, at: vert ? it.x - 4 / ST.z : it.y - 4 / ST.z, lab: 'Same ' + (vert ? 'height' : 'width') });
+    else gs.push(...[].concat(guideOf(best, vert)));
+  };
+  if (hx) edge(false, hx); if (hy) edge(true, hy);
+  if (ST.stop && it.t === 'frame') for (const b of R.boxes) { if (!b.fr) continue;
+    if (hx && ovl(it.y, it.y + it.h, b.y, b.y + b.h)) { if (hx > 0 && b.x >= d.g0.x + d.g0.w - 0.5 && it.x + it.w > b.x - gp) it.w = Math.max(8, b.x - gp - it.x); if (hx < 0 && b.x + b.w <= d.g0.x + 0.5 && it.x < b.x + b.w + gp) { const r = it.x + it.w; it.x = b.x + b.w + gp; it.w = Math.max(8, r - it.x); } }
+    if (hy && ovl(it.x, it.x + it.w, b.x, b.x + b.w)) { if (hy > 0 && b.y >= d.g0.y + d.g0.h - 0.5 && it.y + it.h > b.y - gp) it.h = Math.max(8, b.y - gp - it.y); if (hy < 0 && b.y + b.h <= d.g0.y + 0.5 && it.y < b.y + b.h + gp) { const r = it.y + it.h; it.y = b.y + b.h + gp; it.h = Math.max(8, r - it.y); } } }
+  ST.guides = gs;
 }
 function resizeTo(d, px, py, shift) {
   const it = d.it, g0 = d.g0; const dir = d.d; const hx = dir.includes('e') ? 1 : dir.includes('w') ? -1 : 0, hy = dir.includes('s') ? 1 : dir.includes('n') ? -1 : 0;
@@ -1135,6 +1197,7 @@ function resizeTo(d, px, py, shift) {
   const cx = cx0 + sx * Math.cos(a) - sy * Math.sin(a), cy = cy0 + sx * Math.sin(a) + sy * Math.cos(a);
   it.w = w; if (it.t !== 'text') it.h = h; it.x = cx - w / 2; it.y = cy - h / 2;
   if (it.cell) delete it.cell; if (it.tpl) delete it.tpl;
+  ST.guides = []; if (!d.free && !it.rot && !keep && it.t !== 'text') snapResize(d, it, hx, hy);
 }
 function onDbl(e) { const [cx, cy] = toCanvas(e); const h = hitAt(cx, cy); if (!h) return; const t = h.it; setCur(h.i); select(t.id); if (t.lock) return; if (t.t === 'frame' && t.ph) enterAdjust(t); else if (t.t === 'frame') pickReplace(); else if (t.t === 'text') startEdit(t); else if (t.t === 'cal') openEvents(); }
 function enterAdjust(f) { ST.adj = f.id; ST.sel = f.id; ST.ms = []; UI.stage.classList.add('adj'); renderInsp(); render(); C.toast('Drag to move the photo in its frame. Scroll or use the zoom buttons to zoom'); }
@@ -1289,6 +1352,7 @@ function onChange(e) {
   if (el.dataset.p || el.dataset.php || el.dataset.pp || el.dataset.bgp) { commit(); if (el.tagName === 'SELECT' || el.type === 'color' || el.type === 'number') renderInsp(); if (el.dataset.bgp && el.type === 'color') renderPanel(); thumbsSoon(); return; }
   if (el.dataset.all != null) { ST.all = el.checked; return; }
   if (el.dataset.dpi != null) { ST.dpi = el.checked; render(); return; }
+  if (el.dataset.stop != null) { ST.stop = el.checked; try { localStorage.setItem('pdfmate.dsStop', ST.stop ? '1' : '0'); } catch (e) {} return; }
   if (el.dataset.a === 'name') commit();
 }
 function fmtVal(p, v) { if (p === 'rot') return Math.round(v) + '°'; if (p === 'op' || p === 'shadow') return Math.round(v * 100) + '%'; if (p === 'ls') return Math.round(v * 100) / 100; if (p === 'lh') return (+v).toFixed(2); return Math.round(v * 10) / 10; }
@@ -1956,6 +2020,7 @@ function renderInsp() {
     h += `<div class="ds-btns"><button class="ds-b" data-act="spacingall">Same spacing on all pages</button></div>`;
     h += `<h3>Page</h3><div class="ds-btns"><button class="ds-b" data-act="addframe">${ic('plus')} Add frame</button><button class="ds-b" data-act="shuffle" ${nPh > 1 ? '' : 'disabled'}>${ic('shuffle')} Shuffle photos</button><button class="ds-b" data-act="clearph" ${nPh ? '' : 'disabled'}>Clear photos</button><button class="ds-b" data-act="autofill" ${D.photos.length ? '' : 'disabled'}>${ic('magic')} Auto-fill</button></div>`;
     h += `<label class="ds-chk"><input type="checkbox" data-dpi ${ST.dpi ? 'checked' : ''}> Warn about photos too small to print sharply</label>`;
+    h += `<h3>Snapping</h3><label class="ds-chk"><input type="checkbox" data-stop ${ST.stop ? 'checked' : ''}> Frames stop at other frames (keep the gap, never overlap)</label><p class="hint">Items snap to the page, margins, other items, the layout gap, equal spacing and matching sizes. Hold Alt while dragging to place freely.</p>`;
     h += `<h3>Shortcuts</h3><p class="hint">Ctrl+Z undo · Ctrl+C, X and V copy, cut and paste · Ctrl+D duplicate · Ctrl+G group · Ctrl+L lock · Ctrl+A select all · Delete removes · arrows nudge (Shift for 10) · Enter edits · Page Up and Down change page.</p>`;
   } else if (it.t === 'frame') {
     h += head('Photo frame');
