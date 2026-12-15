@@ -408,6 +408,7 @@ function drawPattern(x, bg, X, Y, w, h) {
   else if (p === 'confetti') { const r = rng(11); const n = w * h / (s * s * 1.6); for (let i = 0; i < n; i++) { x.globalAlpha = 0.5 + r() * 0.5; x.save(); x.translate(X + r() * w, Y + r() * h); x.rotate(r() * 3); x.fillRect(-s * 0.18, -s * 0.06, s * 0.36, s * 0.12); x.restore(); } }
   x.restore();
 }
+const phWH = (ph, fp) => ((fp && fp.r || 0) % 180 ? [ph.h, ph.w] : [ph.w, ph.h]); // photo turned 90 or 270 swaps its sides
 function coverRect(iw, ih, pw, ph, z, fx, fy) { const k = Math.max(iw / pw, ih / ph) * (z || 1); const w = pw * k, h = ph * k; return { x: -(w - iw) * (fx ?? 0.5), y: -(h - ih) * (fy ?? 0.5), w, h }; }
 function drawBg(x, bg, X, Y, w, h, o) {
   x.save(); const c1 = bg.c || '#ffffff';
@@ -420,7 +421,7 @@ function drawBg(x, bg, X, Y, w, h, o) {
 }
 function phSrc(ph, o) { return o.full ? ph.img : ph.prev; }
 function innerBox(f) { const pad = Math.min(f.pad || 0, f.w / 3, f.h / 3); const pb = pad > 0 ? (f.pol ? Math.min(pad * 3.4, f.h / 3) : pad) : 0; return { pad, ix: pad, iy: pad, iw: Math.max(1, f.w - 2 * pad), ih: Math.max(1, f.h - pad - pb) }; }
-function photoDpi(f) { const ph = f.ph && PH.get(f.ph.id); if (!ph) return null; const { iw, ih } = innerBox(f); const k = Math.max(iw / ph.w, ih / ph.h) * (f.ph.z || 1); return Math.round(72 / k); }
+function photoDpi(f) { const ph = f.ph && PH.get(f.ph.id); if (!ph) return null; const { iw, ih } = innerBox(f); const [pw, phh] = phWH(ph, f.ph); const k = Math.max(iw / pw, ih / phh) * (f.ph.z || 1); return Math.round(72 / k); }
 function drawFrame(x, f, o) {
   const ph = f.ph && PH.get(f.ph.id);
   if (!ph && !o.ed) return;
@@ -429,8 +430,8 @@ function drawFrame(x, f, o) {
   if (f.shadow > 0) { x.save(); x.shadowColor = `rgba(0,0,0,${0.18 + 0.25 * f.shadow})`; x.shadowBlur = 16 * f.shadow * o.k; x.shadowOffsetY = 5 * f.shadow * o.k; x.fillStyle = pad > 0 ? (f.padCol || '#ffffff') : '#888888'; x.fill(outer); x.restore(); }
   let inner = outer;
   if (pad > 0) { x.fillStyle = f.padCol || '#ffffff'; x.fill(outer); inner = new Path2D(); inner.addPath(shapePath(f.shape, iw, ih, Math.max(0, (f.r || 0) - pad / 2)), new DOMMatrix().translate(ix, iy)); }
-  const R = ph ? coverRect(iw, ih, ph.w, ph.h, f.ph.z, f.ph.fx, f.ph.fy) : null;
-  const paint = () => { const flt = FMAP[f.ph.flt] || 'none'; if (flt !== 'none') x.filter = flt; if (f.ph.flip) { x.save(); x.translate(ix + R.x + R.w, iy + R.y); x.scale(-1, 1); x.drawImage(phSrc(ph, o), 0, 0, R.w, R.h); x.restore(); } else x.drawImage(phSrc(ph, o), ix + R.x, iy + R.y, R.w, R.h); x.filter = 'none'; };
+  const R = ph ? coverRect(iw, ih, ...phWH(ph, f.ph), f.ph.z, f.ph.fx, f.ph.fy) : null;
+  const paint = () => { const flt = FMAP[f.ph.flt] || 'none'; if (flt !== 'none') x.filter = flt; const pr = (f.ph.r || 0) % 360; if (pr) { const sw = pr % 180; const dw = sw ? R.h : R.w, dh = sw ? R.w : R.h; x.save(); x.translate(ix + R.x + R.w / 2, iy + R.y + R.h / 2); x.rotate(pr * Math.PI / 180); if (f.ph.flip) x.scale(-1, 1); x.drawImage(phSrc(ph, o), -dw / 2, -dh / 2, dw, dh); x.restore(); } else if (f.ph.flip) { x.save(); x.translate(ix + R.x + R.w, iy + R.y); x.scale(-1, 1); x.drawImage(phSrc(ph, o), 0, 0, R.w, R.h); x.restore(); } else x.drawImage(phSrc(ph, o), ix + R.x, iy + R.y, R.w, R.h); x.filter = 'none'; };
   if (ph && o.adj === f.id) { x.save(); x.globalAlpha = 0.35; paint(); x.restore(); }
   x.save(); x.clip(inner);
   if (ph) paint();
@@ -1082,7 +1083,7 @@ function onMove(e) {
     d.its.forEach((i, k) => { i.x = d.org[k][0] + mx; i.y = d.org[k][1] + my; }); render();
   } else if (d.k === 'size') { resizeTo(d, px, py, e.shiftKey); render(); }
   else if (d.k === 'rot') { let a = d.r0 + (Math.atan2(py - d.cy, px - d.cx) - d.a0) * 180 / Math.PI; a = ((a + 540) % 360) - 180; if (e.shiftKey) a = Math.round(a / 15) * 15; else for (const s of [-180, -90, 0, 90, 180]) if (Math.abs(a - s) < 3) a = s; it.rot = Math.round(a * 10) / 10; if (it.cell && it.t === 'frame') delete it.cell; render(); }
-  else if (d.k === 'pan') { const ph = PH.get(it.ph.id); const { iw, ih } = innerBox(it); const R = coverRect(iw, ih, ph.w, ph.h, it.ph.z); const a = -(it.rot || 0) * Math.PI / 180; const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); it.ph.fx = R.w - iw > 0.5 ? clamp(d.fx - lx / (R.w - iw), 0, 1) : 0.5; it.ph.fy = R.h - ih > 0.5 ? clamp(d.fy - ly / (R.h - ih), 0, 1) : 0.5; render(); }
+  else if (d.k === 'pan') { const ph = PH.get(it.ph.id); const { iw, ih } = innerBox(it); const R = coverRect(iw, ih, ...phWH(ph, it.ph), it.ph.z); const a = -(it.rot || 0) * Math.PI / 180; const lx = dx * Math.cos(a) - dy * Math.sin(a), ly = dx * Math.sin(a) + dy * Math.cos(a); it.ph.fx = R.w - iw > 0.5 ? clamp(d.fx - lx / (R.w - iw), 0, 1) : 0.5; it.ph.fy = R.h - ih > 0.5 ? clamp(d.fy - ly / (R.h - ih), 0, 1) : 0.5; render(); }
   else if (d.k === 'gut') {
     const g = d.g; const pg = cur(); const m = pg.margin, gp = pg.gap; const X0 = m - gp / 2, CW = (g.sp ? 2 * D.w : D.w) - 2 * m + gp, CH = D.h - 2 * m + gp;
     const v = g.ax === 'v' ? (px - d.ox - X0) / CW : (py - X0) / CH; const a = g.ax === 'v' ? 0 : 1; const MIN = 0.06;
@@ -1334,6 +1335,7 @@ function act(k, b) {
   if (k === 'dist-h' || k === 'dist-v') { distribute(k.slice(5)); return; }
   if ((k === 'splith' || k === 'splitv') && it && it.t === 'frame') { splitFrame(it, k === 'splith'); return; }
   if (k === 'rmphoto' && it && it.ph) { it.ph = null; commit(); refreshLite(); render(); return; }
+  if ((k === 'phrotl' || k === 'phrotr') && it && it.t === 'frame' && it.ph) { it.ph.r = (((it.ph.r || 0) + (k === 'phrotr' ? 90 : 270)) % 360); it.ph.fx = 0.5; it.ph.fy = 0.5; commit(); renderInsp(); render(); return; }
   if (k === 'flip' && it) { if (it.ph && it.t === 'frame') it.ph.flip = !it.ph.flip; else it.flip = !it.flip; commit(); render(); return; }
   if (k === 'adjust' && it) { enterAdjust(it); return; }
   if (k === 'replace') { pickReplace(); return; }
@@ -1350,6 +1352,7 @@ function act(k, b) {
   if (k === 'addphotos') { $('[data-file="photos"]').click(); return; }
   if (k === 'autofill') { openAutofill(); return; }
   if (k === 'calendar') { openCalendarMaker(); return; }
+  if (k === 'clearall') { const n = D.photos.length; if (!n) return; if (!confirm(`Remove all ${n} imported photo${n > 1 ? 's' : ''} from this design? Frames stay, empty.`)) return; (async () => { for (const id of D.photos.slice()) await removePhoto(id, true); renderPanel(); renderInsp(); render(); thumbsSoon(); C.toast(`Removed ${n} photo${n > 1 ? 's' : ''}`); })(); return; }
   if (k === 'unused') { const u = usage(); const rm = D.photos.filter((id) => !u.has(id)); for (const id of rm) removePhoto(id, true); renderPanel(); C.toast(rm.length ? `Removed ${rm.length} unused photo${rm.length > 1 ? 's' : ''}` : 'Every photo is in use'); return; }
   if (k === 'pgadd') { addPage(); return; }
   if (k === 'pgdup') { const c = clone(pg); c.id = uidd('p'); for (const i of c.items) i.id = uidd(i.t[0]); D.pages.splice(D.cur + 1, 0, c); D.cur++; ST.sel = null; ST.ms = []; commit(); refreshAll(); return; }
@@ -1892,7 +1895,7 @@ function renderPanel() {
     const u = usage(); const unused = D.photos.filter((id) => !u.has(id)).length;
     h += `<h3>Photos</h3><div class="ds-btns"><button class="ds-b pri" data-act="addphotos">${ic('plus')} Add photos</button><button class="ds-b" data-act="autofill" ${D.photos.length ? '' : 'disabled'}>${ic('magic')} Auto-fill</button></div>`;
     h += `<div class="ds-drop">Drop photos here or anywhere on the page.<br>Drag a photo into a frame, or tap it to fill the next empty frame.</div>`;
-    if (D.photos.length) { h += `<p class="hint">${D.photos.length} photo${D.photos.length > 1 ? 's' : ''}${unused ? `, ${unused} not placed yet` : ', all placed'}. Drag a photo from a frame back here to take it out.</p><div class="ds-pgrid">${D.photos.map((id) => { const p = PH.get(id); if (!p) return ''; const n = u.get(id) || 0; return `<div class="ds-ph" data-ph="${id}" title="${esc(p.name)} · ${p.w} × ${p.h}"><img src="${p.url}" alt="" loading="lazy" draggable="false">${n ? `<span class="used">${n > 1 ? n : '✓'}</span>` : ''}<button class="x" data-phx="${id}" aria-label="Remove photo">${C.icon('close')}</button></div>`; }).join('')}</div>`; if (unused < D.photos.length) h += `<div class="ds-btns" style="margin-top:12px"><button class="ds-b" data-act="unused">${C.icon('trash')} Remove unused</button></div>`; }
+    if (D.photos.length) { h += `<p class="hint">${D.photos.length} photo${D.photos.length > 1 ? 's' : ''}${unused ? `, ${unused} not placed yet` : ', all placed'}. Drag a photo from a frame back here to take it out.</p><div class="ds-pgrid">${D.photos.map((id) => { const p = PH.get(id); if (!p) return ''; const n = u.get(id) || 0; return `<div class="ds-ph" data-ph="${id}" title="${esc(p.name)} · ${p.w} × ${p.h}"><img src="${p.url}" alt="" loading="lazy" draggable="false">${n ? `<span class="used">${n > 1 ? n : '✓'}</span>` : ''}<button class="x" data-phx="${id}" aria-label="Remove photo">${C.icon('close')}</button></div>`; }).join('')}</div>`; h += `<div class="ds-btns" style="margin-top:12px">${unused && unused < D.photos.length ? `<button class="ds-b" data-act="unused">${C.icon('trash')} Remove unused</button>` : ''}<button class="ds-b danger" data-act="clearall" title="Remove every imported photo from this design and empty its frames">${C.icon('trash')} Clear all photos</button></div>`; }
   } else if (t === 'styles') {
     h += `<h3>Style presets</h3><p class="hint">One tap sets the background, frames, borders, fonts and photo look.</p><label class="ds-chk"><input type="checkbox" data-all ${ST.all ? 'checked' : ''}> Apply to all pages</label><div class="ds-sgrid">${STYLES.map((s) => { const bg = s.bg.t === 'grad' ? `linear-gradient(${s.bg.a}deg,${s.bg.c},${s.bg.c2})` : s.bg.c; const fr = `border-radius:${(s.r || 0) / 2}px;${s.pad ? `border:${s.pad / 2.4}px solid ${s.padCol};${s.pol ? `border-bottom-width:${s.pad * 1.2}px;` : ''}` : s.stroke ? `border:${Math.max(1, s.stroke / 2.4)}px solid ${s.strokeCol};` : ''}${s.shadow ? 'box-shadow:0 2px 6px rgba(0,0,0,.3);' : ''}${s.flt ? `filter:${FMAP[s.flt]};` : ''}`; return `<button class="ds-scard" data-style="${s.k}" aria-current="${cur().style === s.k}"><div class="ds-sprev" style="background:${bg}"><i style="${fr}"></i><i style="${fr}"></i><i style="${fr}"></i><b style="color:${s.ink};font-family:${esc(fontStack(s.head))}">Aa</b></div>${esc(s.n)}</button>`; }).join('')}</div>`;
   } else if (t === 'text') {
@@ -1958,7 +1961,7 @@ function renderInsp() {
     h += head('Photo frame');
     if (it.ph && PH.get(it.ph.id)) {
       const p = PH.get(it.ph.id); const dpi = photoDpi(it); const q = dpi >= 250 ? ['good', 'Sharp in print'] : dpi >= 200 ? ['good', 'Good in print'] : dpi >= 150 ? ['meh', 'May look a little soft in print'] : ['bad', 'Will look blurry in print. Use a smaller frame or a larger photo'];
-      h += `<h3>Photo</h3><div class="ds-q ${q[0]}">${ic(q[0] === 'good' ? 'chk' : 'warn')}<span><b>${dpi} dpi</b> · ${q[1]}</span></div><div class="ds-btns"><button class="ds-b${ST.adj === it.id ? ' on' : ''}" data-act="adjust">${ic('adjust')} Adjust position</button><button class="ds-b" data-act="flip">${C.icon('fliph')} Flip</button><button class="ds-b" data-act="replace">${C.icon('photo')} Replace</button><button class="ds-b danger" data-act="rmphoto">Remove</button></div>`;
+      h += `<h3>Photo</h3><div class="ds-q ${q[0]}">${ic(q[0] === 'good' ? 'chk' : 'warn')}<span><b>${dpi} dpi</b> · ${q[1]}</span></div><div class="ds-btns"><button class="ds-b${ST.adj === it.id ? ' on' : ''}" data-act="adjust">${ic('adjust')} Adjust position</button><button class="ds-b" data-act="flip">${C.icon('fliph')} Flip</button><button class="ds-b" data-act="replace">${C.icon('photo')} Replace</button><button class="ds-b danger" data-act="rmphoto">Remove</button></div><div class="ds-btns"><button class="ds-b" data-act="phrotl" title="Turn the photo 90° left inside its frame">${ic('rotl')} Turn left</button><button class="ds-b" data-act="phrotr" title="Turn the photo 90° right inside its frame">${ic('rotr')} Turn right</button></div>`;
       h += row('Zoom', `<input type="range" data-php="z" min="1" max="4" step="0.01" value="${it.ph.z || 1}">`);
       h += `<h3>Photo look</h3><div class="ds-flt">${FILTERS.map(([k, n, css]) => `<button data-flt="${k}" aria-pressed="${(it.ph.flt || 'none') === k}"><img src="${p.url}" style="filter:${css}" alt="">${n}</button>`).join('')}</div>`;
     } else h += `<h3>Empty frame</h3><p class="hint">Drag a photo here from Photos, drop a file on it, or choose one.</p><div class="ds-btns"><button class="ds-b pri" data-act="replace">${C.icon('photo')} Choose photo</button></div>`;
