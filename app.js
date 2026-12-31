@@ -1,7 +1,9 @@
 // Meridian PDF Mate by Tango Juliet Dev. Offline PDF fill, sign, mark up and page editing.
 import * as pdfjsLib from './vendor/pdf.min.mjs';
 
-const VERSION = '3.28.0';
+const VERSION = '4.0.0';
+const APP_NAME = 'Meridian PDF Mate'; // rename the app here (also in manifest.webmanifest and <title>)
+const APP_BY = APP_NAME + ' by Tango Juliet Dev';
 const PL = window.PDFLib;
 const base = new URL('./vendor/', import.meta.url).href;
 pdfjsLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
@@ -17,8 +19,11 @@ const lsGet = (k, d) => { try { const v = localStorage.getItem(k); return v == n
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-/* ---------- Icons (SF-style strokes) ---------- */
+/* ---------- Icons: one original set. 24px grid, 1.75px stroke, rounded caps and joins ---------- */
 const IC = {
+  one2one: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M7.5 10 9 9v6M15 10l1.5-1v6"/><path d="M12 10.7v.01M12 13.7v.01" stroke-width="2.2"/>',
+  plus: '<path d="M12 5.5v13M5.5 12h13"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 3.5v2.2M12 18.3v2.2M3.5 12h2.2M18.3 12h2.2M6 6l1.5 1.5M16.5 16.5 18 18M6 18l1.5-1.5M16.5 7.5 18 6"/><circle cx="12" cy="12" r="6.3"/>',
   chevl: '<path d="M15 6l-6 6 6 6"/>',
   fi_ship: '<path d="M3 15l2 5h14l2-5z"/><path d="M6 15V9h12v6M12 9V4M9 6h6"/>',
   fi_anchor: '<circle cx="12" cy="5" r="2"/><path d="M12 7v14M5 13a7 7 0 0 0 14 0M8 11h8"/>',
@@ -37,13 +42,13 @@ const IC = {
   fi_flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
   chevr: '<path d="M9 6l6 6-6 6"/>',
   history: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
-  nb: '<path d="M6 3h11a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6z"/><path d="M6 3v18M4 7h4M4 12h4M4 17h4M11 8h5"/>',
+  nb: '<path d="M7.5 3.5H17a2.5 2.5 0 0 1 2.5 2.5v12a2.5 2.5 0 0 1-2.5 2.5H7.5A2.5 2.5 0 0 1 5 18V6a2.5 2.5 0 0 1 2.5-2.5z"/><path d="M9 3.5v17"/><path d="M3.5 8h3M3.5 12h3M3.5 16h3"/>',
   folder: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
   star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.8-5.2 2.8 1-5.8-4.3-4.1 5.9-.9z"/>',
   dsig: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M8.5 13c1-.2 1.4-3 2.4-3s.4 3 1.4 3 1-1.5 1.6-1.5.6 1.1 1.6 1"/>',
   idcard: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.4 1.7-2 3-2s2.4.6 3 2M14 10h4M14 13.5h3"/>',
   shieldok: '<path d="M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',
-  design: '<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M3 13h8V3M11 8h10"/><circle cx="16" cy="15.5" r="2.5"/>',
+  design: '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="M3.5 14.5h8v-11M11.5 9.5h9"/>',
   copy: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
   paste: '<rect x="5" y="4" width="14" height="17" rx="2.5"/><path d="M9 4V3h6v1"/><path d="M9 10h6M9 14h4"/>',
   cut: '<circle cx="6" cy="18" r="2.6"/><circle cx="18" cy="18" r="2.6"/><path d="M7.8 16 17 4M16.2 16 7 4"/>',
@@ -58,34 +63,34 @@ const IC = {
   kbd: '<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6 10h1M9.5 10h1M13 10h1M16.5 10h1M7 14h10"/>',
   tour: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5z"/>',
   selall: '<rect x="4" y="4" width="16" height="16" rx="2.5" stroke-dasharray="3 2.4"/><path d="m9 12 2 2 4-4"/>',
-  sidebar: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/><path d="M5.5 8h2M5.5 11h2"/>',
-  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
-  redo: '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>',
-  open: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 11v7M8.5 14.5h7"/>',
-  more: '<circle cx="12" cy="12" r="9"/><path d="M8 12h.01M12 12h.01M16 12h.01" stroke-width="2.6"/>',
-  share: '<path d="M12 3v12"/><path d="m7.5 7.5 4.5-4.5 4.5 4.5"/><path d="M6 11H5a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1h-1"/>',
-  zin: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M11 8v6M8 11h6"/>',
-  zout: '<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5M8 11h6"/>',
-  select: '<path d="M5 3.5 18.5 10l-6 1.8-2.3 6.2z"/><path d="m13 12 5 5"/>',
-  text: '<path d="M5 7V5h14v2"/><path d="M12 5v14"/><path d="M9 19h6"/>',
+  sidebar: '<rect x="3" y="4.5" width="18" height="15" rx="3.5"/><path d="M9.5 4.5v15"/>',
+  undo: '<path d="M8 5 4 9l4 4"/><path d="M4 9h10a5.5 5.5 0 0 1 0 11H9"/>',
+  redo: '<path d="m16 5 4 4-4 4"/><path d="M20 9H10a5.5 5.5 0 0 0 0 11h5"/>',
+  open: '<path d="M3.5 18V6.5a2 2 0 0 1 2-2h3.7l2.3 2.5h5.5a2 2 0 0 1 2 2v1.5"/><path d="M3.7 18.7 6.3 11.9a2 2 0 0 1 1.9-1.4h11.4a1.3 1.3 0 0 1 1.2 1.7l-2 6a2 2 0 0 1-1.9 1.3H4.5a1 1 0 0 1-.8-.8z"/>',
+  more: '<circle cx="5" cy="12" r="1.1" fill="currentColor"/><circle cx="12" cy="12" r="1.1" fill="currentColor"/><circle cx="19" cy="12" r="1.1" fill="currentColor"/>',
+  share: '<path d="M12 14.5V3.5"/><path d="m8 7 4-3.5L16 7"/><path d="M8 10.5H6.5A1.5 1.5 0 0 0 5 12v7a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19v-7a1.5 1.5 0 0 0-1.5-1.5H16"/>',
+  zin: '<path d="M12 6v12M6 12h12"/>',
+  zout: '<path d="M6 12h12"/>',
+  select: '<path d="M6 4.2 18.5 10a.6.6 0 0 1 0 1.1l-5 1.9-2 5a.6.6 0 0 1-1.1 0L5.2 5a.6.6 0 0 1 .8-.8z"/>',
+  text: '<path d="M5 7.5V5h14v2.5"/><path d="M12 5v14"/><path d="M9.5 19h5"/>',
   white: '<rect x="3" y="6" width="18" height="12" rx="2.5"/><path d="M7 10h6M7 14h10" stroke-dasharray="2 2.2"/>',
-  hl: '<path d="m9 11-6 6v3h9l3-3"/><path d="m22 12-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4"/>',
+  hl: '<rect x="3.5" y="7" width="17" height="10" rx="2.5" fill="currentColor" fill-opacity=".22"/><path d="M7.5 12h9"/>',
   rect: '<rect x="4" y="5" width="16" height="14" rx="1.5"/>',
   line: '<path d="M5 19 19 5"/>',
   arrow: '<path d="M5 19 19 5"/><path d="M10 5h9v9"/>',
-  pen: '<path d="M3 20c3.5 0 4.5-3 6.5-7S14 5 16.5 5 19 8 17 11s-3 4-1 6 4 1 5 0"/>',
-  tick: '<path d="m4.5 12.5 5 5L20 7"/>',
-  cross: '<path d="M6 6l12 12M18 6 6 18"/>',
-  sign: '<path d="M3 16c2.5-.5 3.5-8 6-8s1 8 3.5 8 2.5-4 4-4 1.5 3 4.5 2.5"/><path d="M3 20.5h18"/>',
-  rotl: '<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 3.5v4.8h4.8"/>',
-  rotr: '<path d="M20 12a8 8 0 1 1-2.4-5.7"/><path d="M20 3.5v4.8h-4.8"/>',
+  pen: '<path d="m5 19 1-4L16.2 4.8a1.9 1.9 0 0 1 2.7 0l.3.3a1.9 1.9 0 0 1 0 2.7L9 18z"/><path d="m14 7 3 3"/>',
+  tick: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  cross: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
+  sign: '<path d="M4 15.5c3-1 5-4 5.5-7.5.3-2.3-1.5-3-2.3-1-1.2 3 .3 9 2.8 8.5 1.8-.4 2-3 3.2-3s.7 2.8 2.2 2.8c1.3 0 1.5-1.5 4.6-1.3"/><path d="M4 20h16"/>',
+  rotl: '<path d="M4.5 5v4.5H9"/><path d="M5 9.5A8 8 0 1 1 4 13"/>',
+  rotr: '<path d="M19.5 5v4.5H15"/><path d="M19 9.5A8 8 0 1 0 20 13"/>',
   up: '<path d="m6 15 6-6 6 6"/>',
   down: '<path d="m6 9 6 6 6-6"/>',
-  blank: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/>',
-  trash: '<path d="M4 7h16"/><path d="M9.5 7V4.5h5V7"/><path d="m6 7 1 13h10l1-13"/><path d="M10 11v5.5M14 11v5.5"/>',
-  check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
-  close: '<path d="M6 6l12 12M18 6 6 18"/>',
-  form: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M8 8h8M8 12h8M8 16h4.5"/>',
+  blank: '<path d="M13.5 3.5H8a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V9z"/><path d="M13.5 3.5V7a2 2 0 0 0 2 2H19"/>',
+  trash: '<path d="M4.5 7h15"/><path d="M9.5 7V5.5a1.5 1.5 0 0 1 1.5-1.5h2a1.5 1.5 0 0 1 1.5 1.5V7"/><path d="m6.5 7 .8 11a2.2 2.2 0 0 0 2.2 2h5a2.2 2.2 0 0 0 2.2-2l.8-11"/><path d="M10.5 11v5M13.5 11v5"/>',
+  check: '<path d="m5 12.5 4.5 4.5L19 7"/>',
+  close: '<path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/>',
+  form: '<rect x="4" y="3.5" width="16" height="17" rx="3"/><path d="m7.5 9 1.3 1.3L11 8"/><path d="M13.5 9.3h3"/><path d="m7.5 15 1.3 1.3L11 14"/><path d="M13.5 15.3h3"/>',
   fld_text: '<rect x="3" y="8" width="18" height="8" rx="1.5"/><path d="M6.5 10.5v3"/>',
   fld_multi: '<rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M6 9h12M6 12h12M6 15h7"/>',
   fld_check: '<rect x="5" y="5" width="14" height="14" rx="2.5"/><path d="m8.5 12 2.5 2.5 4.5-5"/>',
@@ -94,10 +99,10 @@ const IC = {
   fld_date: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4M8 14h2M12 14h2M8 17h2"/>',
   fld_sign: '<path d="M3 17c3-1 4-6 6-6 1.5 0 0 5 2 5 1.5 0 2-3 3.5-3s1 2 2.5 2"/><path d="M3 20.5h18"/>',
   fld_detect: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8 14h8M8 10h5"/>',
-  photo: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.6"/><path d="m21 16-5-5-8.5 8"/>',
-  lock: '<rect x="5" y="11" width="14" height="10" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  photo: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="m4 17 4.5-4 3 2.5 4-4 4.8 4.5"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="10" rx="3"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5"/>',
   offline: '<path d="M2 8.8a15 15 0 0 1 4.2-2.7M22 8.8A15 15 0 0 0 10.7 5M5 12.6a10 10 0 0 1 5.2-2.6M19 12.6a10 10 0 0 0-1.9-1.4M8.5 16.4a5 5 0 0 1 7 0M12 20h.01M3 3l18 18"/>',
-  dup: '<rect x="8" y="8" width="12" height="12" rx="2.5"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
+  dup: '<rect x="8.5" y="8.5" width="12" height="12" rx="3"/><path d="M15.5 5.5A2 2 0 0 0 13.5 3.5h-7a3 3 0 0 0-3 3v7a2 2 0 0 0 2 2"/>',
   fit: '<path d="M4 9V5a1 1 0 0 1 1-1h4M20 9V5a1 1 0 0 0-1-1h-4M4 15v4a1 1 0 0 0 1 1h4M20 15v4a1 1 0 0 1-1 1h-4"/>',
   pen_ballpoint: '<path d="M15.5 4.5l4 4L9 19l-5 1 1-5z"/><path d="M13.5 6.5l4 4"/>',
   pen_fountain: '<path d="M12 3l5 6-3 9h-4L7 9z"/><path d="M12 3v8"/><circle cx="12" cy="12" r="1.2"/><path d="M10 18h4v3h-4z"/>',
@@ -107,43 +112,43 @@ const IC = {
   pen_brush: '<path d="M20 4c-4 1-8 5-10 9l2 2c4-2 8-6 8-11z"/><path d="M10 13c-2 0-4 1.5-4 4 0 1.5-1 2.5-2 3 3 .5 7-.5 8-5z"/>',
   pen_calligraphy: '<path d="M5 19l9-9"/><path d="M14 4l6 6-4 4-6-6z"/><path d="M4 20l2.5-.5L5 18z"/>',
   pen_highlighter: '<path d="M15 4l5 5-8 8H8v-4z"/><path d="M8 17l-3 3h6"/><path d="M4 21h16" opacity=".5"/>',
-  eraser: '<path d="M8.5 20H20"/><path d="M14.5 4.5l5 5-9 9.5H7l-3-3z"/><path d="M9.5 9.5l5 5"/>',
+  eraser: '<path d="m4.7 14.2 8.5-8.5a2.5 2.5 0 0 1 3.5 0l2.3 2.3a2.5 2.5 0 0 1 0 3.5L11.5 19H8.2l-3.5-3.5a1 1 0 0 1 0-1.3z"/><path d="m9.5 9.5 5.7 5.7"/><path d="M11.5 20h8"/>',
   lasso: '<path d="M12 5c-4.4 0-8 2.2-8 5s3.6 5 8 5 8-2.2 8-5-3.6-5-8-5z" stroke-dasharray="2.5 2"/><path d="M8 14.5c-1 1.5-1 4 1.5 5.5"/><circle cx="9.5" cy="20.5" r="1"/>',
   eyedrop: '<path d="m14 7 3 3"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L9 17l-4 1 1-4z"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="m4 7 8 6 8-6"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/>',
   theme: '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 0 0 17z" fill="currentColor"/>',
-  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5.5M12 7.5h.01"/>',
-  merge: '<path d="M8 3v4a4 4 0 0 0 4 4 4 4 0 0 1 4 4v6"/><path d="M16 3v4a4 4 0 0 1-4 4"/><path d="m13 18 3 3 3-3"/>',
-  edit: '<path d="M4 20h4L19 9a2.1 2.1 0 0 0-3-3L5 17z"/><path d="m14 7 3 3"/>',
-  download: '<path d="M12 3v12"/><path d="m7.5 10.5 4.5 4.5 4.5-4.5"/><path d="M5 20h14"/>',
-  extract: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M12 17v-6M9.5 13.5 12 11l2.5 2.5"/>',
-  stamp: '<path d="M9 12.5V9.8a3 3 0 1 1 6 0v2.7"/><path d="M4.5 15.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2V18h-15z"/><path d="M5 21h14"/>',
-  install: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8v8M8.5 12.5 12 16l3.5-3.5"/>',
-  print: '<path d="M7 9V3.5h10V9"/><rect x="3" y="9" width="18" height="8" rx="2.5"/><path d="M7 14h10v6.5H7z"/><path d="M17.5 12h.01"/>',
+  info: '<circle cx="12" cy="12" r="8.5"/><path d="M12 11.2V16"/><circle cx="12" cy="8.2" r=".6" fill="currentColor"/>',
+  merge: '<path d="M4 5h3a5 5 0 0 1 5 5v0a5 5 0 0 0 5 5h3"/><path d="M4 19h3a5 5 0 0 0 4-2"/><path d="m17 11.5 3.5 3.5-3.5 3.5"/>',
+  edit: '<path d="M12.5 5H7a3 3 0 0 0-3 3v9a3 3 0 0 0 3 3h9a3 3 0 0 0 3-3v-5.5"/><path d="m9.5 14.5.7-3 7.6-7.6a1.6 1.6 0 0 1 2.3 2.3l-7.6 7.6z"/>',
+  download: '<path d="M12 3.5v11"/><path d="m8 11 4 3.5 4-3.5"/><path d="M4.5 16.5v2A2 2 0 0 0 6.5 20.5h11a2 2 0 0 0 2-2v-2"/>',
+  extract: '<path d="M11 3.5H8a3 3 0 0 0-3 3v11a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3V13"/><path d="M12.5 11 19.5 4M14.5 3.5h5v5"/>',
+  stamp: '<path d="M9.7 12.5c.5-2.2-1-3.3-1-5.3a3.3 3.3 0 0 1 6.6 0c0 2-1.5 3.1-1 5.3"/><path d="M4.5 17v-2a2.5 2.5 0 0 1 2.5-2.5h10a2.5 2.5 0 0 1 2.5 2.5v2z"/><path d="M6 20.5h12"/>',
+  install: '<rect x="4" y="4" width="16" height="16" rx="4.5"/><path d="M12 8v7M9 12.5l3 2.7 3-2.7"/>',
+  print: '<path d="M7 8.5V4h10v4.5"/><path d="M7 17H5.5A2.5 2.5 0 0 1 3 14.5V11a2.5 2.5 0 0 1 2.5-2.5h13A2.5 2.5 0 0 1 21 11v3.5a2.5 2.5 0 0 1-2.5 2.5H17"/><path d="M7 13.5h10V20H7z"/>',
   longedge: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M5 3v18" stroke-width="3"/><path d="M9 8h6M9 12h6"/>',
   shortedge: '<rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M5 3h14" stroke-width="3"/><path d="M9 9h6M9 13h6"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="m20 20-4.4-4.4"/>',
-  hand: '<path d="M8 13V6.5a1.5 1.5 0 0 1 3 0V12"/><path d="M11 11.5V4.5a1.5 1.5 0 0 1 3 0V12"/><path d="M14 11.5V6a1.5 1.5 0 0 1 3 0v6"/><path d="M17 10.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.5a6 6 0 0 1-4.6-2.2L4.6 15.6a1.6 1.6 0 0 1 2.4-2.1L8 14.5"/>',
-  note: '<path d="M5 4h14a1 1 0 0 1 1 1v10l-5 5H5a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z"/><path d="M15 20v-4a1 1 0 0 1 1-1h4"/><path d="M8 9h8M8 12.5h5"/>',
+  search: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="m15.5 15.5 5 5"/>',
+  hand: '<path d="M8 12.5V6.3a1.5 1.5 0 0 1 3 0v5"/><path d="M11 11V4.8a1.5 1.5 0 0 1 3 0V11"/><path d="M14 11.3V6.3a1.5 1.5 0 0 1 3 0v6"/><path d="M17 10.3a1.5 1.5 0 0 1 3 0V14a6.5 6.5 0 0 1-6.5 6.5h-.8a6.5 6.5 0 0 1-5-2.3l-3.6-4.3a1.5 1.5 0 0 1 2.2-2L8 13.5"/>',
+  note: '<path d="M7 4h10a3 3 0 0 1 3 3v7.5L14.5 20H7a3 3 0 0 1-3-3V7a3 3 0 0 1 3-3z"/><path d="M20 14.5h-3a2.5 2.5 0 0 0-2.5 2.5v3"/><path d="M8 9h8M8 12.5h4"/>',
   ellipse: '<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>',
   reading: '<path d="M4 5.5C6.5 4.5 9.5 4.5 12 6c2.5-1.5 5.5-1.5 8-.5V19c-2.5-1-5.5-1-8 .5-2.5-1.5-5.5-1.5-8-.5z"/><path d="M12 6v13.5"/>',
   ruler: '<rect x="3" y="9" width="18" height="6" rx="1.5"/><path d="M3 5h18M3 19h18" opacity=".45"/>',
   navmap: '<rect x="4" y="3" width="16" height="18" rx="2"/><rect x="8" y="8" width="7" height="6" rx="1"/>',
-  grid: '<rect x="3.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="3.5" width="7" height="7" rx="1.5"/><rect x="3.5" y="13.5" width="7" height="7" rx="1.5"/><rect x="13.5" y="13.5" width="7" height="7" rx="1.5"/>',
+  grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="2"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="2"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="2"/>',
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
   split2: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M12 4v16"/>',
-  shapes: '<circle cx="8" cy="8" r="5"/><path d="M13.5 13.5h7v7h-7z"/><path d="m8 14.5 4.2 6.5H3.8z"/>',
+  shapes: '<circle cx="8.5" cy="8.5" r="5"/><path d="M16 10h1.5a3 3 0 0 1 3 3v4.5a3 3 0 0 1-3 3H13a3 3 0 0 1-3-3V16"/>',
   redact: '<rect x="3" y="7" width="18" height="10" rx="1.5" fill="currentColor"/><path d="M3 4h7M14 20h7"/>',
   pagenum: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M10.5 15.5h3M12 13v5" stroke-width="1.5"/>',
   watermark: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m8.5 17 7-7" stroke-dasharray="2 2"/>',
-  split: '<path d="M10 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M14 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"/><path d="M12 2v20" stroke-dasharray="2 2.5"/>',
+  split: '<path d="M4 12h4a5 5 0 0 0 4-2l1.5-2a5 5 0 0 1 4-2H20"/><path d="M11 14.5l2 1.9A5 5 0 0 0 16.5 18H20"/><path d="m17.5 3.5 2.5 2.5-2.5 2.5M17.5 15.5 20 18l-2.5 2.5"/>',
   compress: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="m9.5 11 2.5 2.5 2.5-2.5M9.5 17l2.5-2.5 2.5 2.5"/>',
   outline: '<path d="M8 6h12M8 12h12M8 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01" stroke-width="2.6"/>',
   goto: '<path d="M5 12h12"/><path d="m13 7 5 5-5 5"/><path d="M20 4v16"/>',
-  props: '<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5"/><path d="M9 13h6M9 17h4"/>',
+  props: '<path d="M4 7h9M17.5 7H20M4 17h2.5M11 17h9"/><circle cx="15.2" cy="7" r="2.2"/><circle cx="8.8" cy="17" r="2.2"/>',
   fitpage: '<rect x="6" y="3" width="12" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h3"/>',
-  scan: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M7 12h10"/>',
+  scan: '<path d="M4 8.5V7a3 3 0 0 1 3-3h1.5M15.5 4H17a3 3 0 0 1 3 3v1.5M20 15.5V17a3 3 0 0 1-3 3h-1.5M8.5 20H7a3 3 0 0 1-3-3v-1.5"/><path d="M4 12h16"/>',
   crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
   ocr: '<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3"/><path d="M8.5 15.5 11 8.5h2l2.5 7M9.5 13h5"/>',
   compare: '<rect x="3" y="4" width="8" height="16" rx="1.5"/><rect x="13" y="4" width="8" height="16" rx="1.5"/><path d="M5.5 9h3M5.5 12h3M15.5 9h3M15.5 12h3" /><path d="M15.5 15h3" stroke="#d70015"/>',
@@ -152,14 +157,14 @@ const IC = {
   area: '<path d="M4 8l7-5 9 5-3 11H6z"/><path d="M9 12h6M12 9v6" stroke-width="1.4"/>',
   cloud: '<path d="M7 18a3.5 3.5 0 0 1-.6-6.9 5 5 0 0 1 9.7-1.6A4 4 0 0 1 18 18z"/>',
   word: '<rect x="4" y="3" width="16" height="18" rx="2.5"/><path d="M7.5 8.5 9 16l3-5.5 3 5.5 1.5-7.5"/>',
-  ul: '<path d="M7 4v7a5 5 0 0 0 10 0V4"/><path d="M5 20h14"/>',
-  stk: '<path d="M16 6.5C15.3 5 13.9 4 12 4c-2.4 0-4 1.3-4 3.2C8 11 16 9.5 16 14c0 2-1.8 3.5-4.2 3.5-2 0-3.5-1-4.3-2.5"/><path d="M4 12h16"/>',
-  hltext: '<path d="M4 20h16"/><path d="m8 16 1-4 7-7 3 3-7 7z"/>',
+  ul: '<path d="M7 4.5v6a5 5 0 0 0 10 0v-6"/><path d="M5.5 20h13"/>',
+  stk: '<path d="M16 7.5C15.5 5.7 14 4.5 12 4.5c-2.3 0-4 1.3-4 3.3 0 1.7 1.2 2.7 3 3.2"/><path d="M4.5 12h15"/><path d="M15.5 14c.5 3-1.2 5.5-3.7 5.5-2.2 0-3.7-1.3-4.1-3.3"/>',
+  hltext: '<path d="m8.5 14.5 7.7-9.2a2 2 0 0 1 2.8-.2l.6.5a2 2 0 0 1 .2 2.8l-7.7 9.2"/><path d="m8.5 14.5 3.6 3.1-2.1 1.9H6.5z"/><path d="M3.5 21h9"/>',
   reverse: '<path d="M7 4v16m0 0-3-3m3 3 3-3"/><path d="M17 20V4m0 0-3 3m3-3 3 3"/>',
-  clean: '<path d="M3 21h18"/><path d="m14 4 6 6-8 8H6v-6z"/><path d="m9 9 6 6"/>',
+  clean: '<path d="M3.5 12s3-6 8.5-6c1.3 0 2.5.3 3.5.8M20.5 12s-3 6-8.5 6c-1.3 0-2.5-.3-3.5-.8"/><path d="m5 19 14-14"/>',
   fliph: '<path d="M12 3v18" stroke-dasharray="2 2"/><path d="M9 7 4 12l5 5z"/><path d="M15 7l5 5-5 5z"/>',
   flipv: '<path d="M3 12h18" stroke-dasharray="2 2"/><path d="M7 9l5-5 5 5z"/><path d="M7 15l5 5 5-5z"/>',
-  tbox: '<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M7.5 8.5h9M12 8.5v8"/>',
+  tbox: '<rect x="3.5" y="5" width="17" height="14" rx="3"/><path d="M8.5 9.5h7M12 9.5v5.5"/>',
   fmt: '<path d="M4 19 9.5 5h1L16 19M6.2 14h7.6"/><path d="M17 8h4M17 12h4M19 16h2"/>',
   tal: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
   tac: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
@@ -583,19 +588,37 @@ function toast(msg, opts = {}) {
   const old = $('.toast'); if (old) old.remove(); clearTimeout(toastT);
   const t = document.createElement('div'); t.className = 'toast' + (opts.err ? ' err' : ''); t.setAttribute('role', 'status'); t.setAttribute('aria-live', 'polite');
   t.innerHTML = (opts.spin ? '<span class="spin"></span>' : '') + `<span>${esc(msg)}</span>`;
+  if (opts.action) { const b = document.createElement('button'); b.textContent = opts.action[0]; b.onclick = () => { t.remove(); opts.action[1](); }; t.appendChild(b); }
   document.body.appendChild(t);
-  if (!opts.sticky) toastT = setTimeout(() => t.remove(), opts.ms || 2600);
+  if (!opts.sticky) toastT = setTimeout(() => t.remove(), opts.ms || (opts.action ? 6000 : 2600));
   return t;
 }
-function closeSheet() { const s = $('#layer .scrim:not(.fv-scrim)'); if (s) { s.remove(); } document.removeEventListener('keydown', sheetKey); }
-function sheetKey(e) { if (e.key === 'Escape') closeSheet(); }
-function sheet(html, { wide = false, onMount } = {}) {
-  closeSheet(); closeMenu();
+// A hint must not sit on top of what was just opened. Errors, progress and Undo stay.
+function hideToast() { const t = $('.toast'); if (t && !t.classList.contains('err') && !t.querySelector('.spin,button')) t.remove(); }
+let sheetBack = null;
+function closeSheet() { const s = $('#layer .scrim:not(.fv-scrim)'); if (s) { s.remove(); if (sheetBack && sheetBack.isConnected && !matchMedia('(pointer:coarse)').matches) sheetBack.focus(); sheetBack = null; } document.removeEventListener('keydown', sheetKey); }
+function sheetKey(e) {
+  if (e.key === 'Escape') { closeSheet(); return; }
+  if (e.key !== 'Tab') return; const sh = $('#layer .scrim:not(.fv-scrim) .sheet'); if (!sh) return;
+  const f = $$('button,input,select,textarea,a[href],summary,[tabindex="0"]', sh).filter((x) => !x.disabled && x.offsetParent); if (!f.length) return;
+  if (e.shiftKey && document.activeElement === f[0]) { e.preventDefault(); f[f.length - 1].focus(); } else if (!e.shiftKey && document.activeElement === f[f.length - 1]) { e.preventDefault(); f[0].focus(); }
+}
+// On phones a sheet, a menu and the options panel follow the finger and close when pulled down.
+function pullDown(handle, el, close) {
+  let y0 = 0, on = false, t0 = 0, dy = 0;
+  handle.addEventListener('pointerdown', (e) => { if (innerWidth >= 600) return; on = true; dy = 0; y0 = e.clientY; t0 = e.timeStamp; el.style.transition = 'none'; handle.setPointerCapture(e.pointerId); });
+  handle.addEventListener('pointermove', (e) => { if (!on) return; dy = Math.max(0, e.clientY - y0); el.style.transform = `translateY(${dy}px)`; });
+  const up = (e) => { if (!on) return; on = false; const v = dy / Math.max(1, e.timeStamp - t0); el.style.transition = 'transform var(--t-mid) var(--ease)'; if (dy > 110 || (v > 0.5 && dy > 24)) { el.style.transform = 'translateY(105%)'; setTimeout(close, RMOT.matches ? 0 : 200); } else el.style.transform = ''; };
+  handle.addEventListener('pointerup', up); handle.addEventListener('pointercancel', up);
+}
+function sheet(html, { wide = false, cls = '', onMount } = {}) {
+  closeSheet(); closeMenu(); hideToast();
   const sc = document.createElement('div'); sc.className = 'scrim';
-  sc.innerHTML = `<div class="sheet${wide ? ' wide' : ''}" role="dialog" aria-modal="true">${html}</div>`;
+  sc.innerHTML = `<div class="sheet${wide ? ' wide' : ''}${cls ? ' ' + cls : ''}" role="dialog" aria-modal="true"><div class="grab" aria-hidden="true"></div>${html}</div>`;
+  { const h2 = sc.querySelector('h2'); if (h2) sc.firstElementChild.setAttribute('aria-label', h2.textContent); }
   sc.addEventListener('pointerdown', (e) => { if (e.target === sc) closeSheet(); });
   $('#layer').appendChild(sc); document.addEventListener('keydown', sheetKey);
-  const sh = sc.firstElementChild; if (onMount) onMount(sh);
+  const sh = sc.firstElementChild; pullDown(sh.querySelector('.grab'), sh, closeSheet); sheetBack = document.activeElement; if (onMount) onMount(sh);
   const f = sh.querySelector('[autofocus]') || sh.querySelector('button.primary,button'); if (f) setTimeout(() => f.focus(), 30);
   return sh;
 }
@@ -605,18 +628,21 @@ function confirmSheet(title, text, okLabel, onOk, danger = true) {
   sh.querySelector('[data-ok]').onclick = () => { closeSheet(); onOk(); };
 }
 let menuEl = null;
+const keyTxt = (t) => (MAC ? String(t).replace(/Ctrl[+ ]?/g, '\u2318').replace(/Alt[+ ]?/g, '\u2325').replace(/Shift[+ ]?/g, '\u21e7') : String(t));
 function closeMenu() { if (menuEl) { menuEl.remove(); menuEl = null; document.removeEventListener('pointerdown', menuOutside, true); document.removeEventListener('keydown', menuKey); } }
-function menuOutside(e) { if (menuEl && !menuEl.contains(e.target) && !e.target.closest('#btnMore')) closeMenu(); }
+function menuOutside(e) { if (menuEl && !menuEl.contains(e.target) && !(menuBack && menuBack.contains(e.target))) closeMenu(); }
 function menuKey(e) {
   if (!menuEl) return; const items = $$('button', menuEl); const i = items.indexOf(document.activeElement);
-  if (e.key === 'Escape') { closeMenu(); $('#btnMore').focus(); }
+  if (e.key === 'Escape') { closeMenu(); if (menuBack && menuBack.isConnected) menuBack.focus(); }
   else if (e.key === 'ArrowDown') { e.preventDefault(); items[(i + 1) % items.length].focus(); }
   else if (e.key === 'ArrowUp') { e.preventDefault(); items[(i - 1 + items.length) % items.length].focus(); }
 }
+let menuBack = null;
 function openMenu(anchor, items, at) {
-  closeMenu();
+  if (menuEl && menuBack === anchor && !at) { closeMenu(); return; }
+  closeMenu(); menuBack = anchor;
   const m = document.createElement('div'); m.className = 'menu'; m.setAttribute('role', 'menu');
-  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : it.h ? `<div class="mh">${esc(it.h)}</div>` : `<button role="menuitem" data-i="${i}" ${it.disabled ? 'disabled style="opacity:.4;pointer-events:none"' : ''}>${it.swatch ? `<span class="msw" style="--c:${it.swatch}"></span>` : icon(it.icon || 'info')}<span>${esc(it.label)}</span>${it.kbd ? `<kbd>${esc(it.kbd)}</kbd>` : ''}</button>`).join('');
+  m.innerHTML = items.map((it, i) => it === '-' ? '<hr>' : it.h ? `<div class="mh">${esc(it.h)}</div>` : `<button role="menuitem" class="${it.danger || it.icon === 'trash' ? 'danger' : ''}" data-i="${i}" ${it.disabled ? 'disabled style="opacity:.4;pointer-events:none"' : ''}>${it.swatch ? `<span class="msw" style="--c:${it.swatch}"></span>` : icon(it.icon || 'info')}<span>${esc(it.label)}</span>${it.kbd ? `<kbd>${esc(keyTxt(it.kbd))}</kbd>` : ''}</button>`).join('');
   m.addEventListener('click', (e) => { const b = e.target.closest('button[data-i]'); if (!b) return; const it = items[+b.dataset.i]; closeMenu(); it.run(); });
   document.body.appendChild(m); menuEl = m;
   const r = anchor.getBoundingClientRect(), mw = m.offsetWidth, mh = m.offsetHeight;
@@ -816,7 +842,7 @@ async function addFiles(files, at = S.pages.length, o = {}) {
   if (!newPages.length) return;
   const wasEmpty = !S.pages.length;
   S.pages.splice(at, 0, ...newPages);
-  if (wasEmpty) { $('#docName').value = (o.name && files.length > 1 ? o.name : firstName) || 'Untitled'; if (innerWidth > 760) setSidebar(true); }
+  if (wasEmpty) { $('#docName').value = (o.name && files.length > 1 ? o.name : firstName) || 'Untitled'; if (innerWidth >= 1024) setSidebar(true); }
   renderAll(); commit();
   if (wasEmpty) { setDirty(false); resetHistory(); updateChrome(); }
   else { toast(o.merge ? `Merged ${files.length} file${files.length > 1 ? 's' : ''}: ${newPages.length} page${newPages.length > 1 ? 's' : ''} added` : `Added ${newPages.length} page${newPages.length > 1 ? 's' : ''}`); scrollToPage(at); }
@@ -935,7 +961,7 @@ function openMerge(preset) {
 function newBlank(at = S.pages.length, like) {
   const view = like ? (tr(like) % 180 ? [0, 0, like.view[3] - like.view[1], like.view[2] - like.view[0]] : [0, 0, like.view[2] - like.view[0], like.view[3] - like.view[1]]) : [0, 0, 595.28, 841.89];
   const np = { id: uid('p'), kind: 'blank', view, baseRot: 0, rot: 0, annots: [] }; if (defPaper() !== 'plain') np.paper = defPaper(); S.pages.splice(at, 0, np);
-  if (S.pages.length === 1) { $('#docName').value = 'Untitled'; if (innerWidth > 760) setSidebar(true); }
+  if (S.pages.length === 1) { $('#docName').value = 'Untitled'; if (innerWidth >= 1024) setSidebar(true); }
   renderAll(); commit(); scrollToPage(at);
 }
 
@@ -1053,7 +1079,7 @@ function inkBarHtml(sel) {
   const k = selA ? (selA.pen || 'ballpoint') : INK.pen; const c = selA ? { color: selA.color, width: selA.width, op: selA.op == null ? 1 : selA.op } : inkCfg(k); const hl = k === 'highlighter';
   const cols = hl ? HL_COLS : INK_COLS; const rec = INK.recent.filter((x) => !cols.includes(x)).slice(0, 3);
   const favs = INK.favs.map((f, i) => `<button class="ink-fav" data-fav="${i}" title="${penDef(f[0])[1]}, ${f[2]} pt. Right-click to save the current pen here" aria-pressed="${!selA && f[0] === k && f[1].toLowerCase() === String(c.color).toLowerCase() && Math.abs(f[2] - c.width) < 0.01}">${icon('pen_' + f[0])}<i style="background:${f[1]}"></i></button>`).join('');
-  return `<div class="ink-favs" role="group" aria-label="Favourite pens">${favs}</div><span class="fb-sep"></span>
+  return `<span class="fb-label">${selA ? 'Ink' : 'Pen'}</span><div class="ink-favs" role="group" aria-label="Favourite pens">${favs}</div><span class="fb-sep"></span>
     <button class="tbtn ink-pen" data-ink="pens" title="Choose pen type">${icon('pen_' + k)}<span>${penDef(k)[1]}</span>${CHEV}</button>
     <div class="swatches ink-cols" role="group" aria-label="Ink colour">${[...cols, ...rec].map((x) => `<button class="sw" data-inkc="${x}" style="background:${x}" title="${x}" aria-pressed="${x.toLowerCase() === String(c.color).toLowerCase()}"></button>`).join('')}<label class="sw sw-pick" title="Any colour"><input type="color" data-inkpick value="${c.color}"></label></div>
     <div class="ink-sizes" role="group" aria-label="Nib size">${INK_SIZES[k].map((v) => `<button class="ink-sz" data-inksz="${v}" aria-pressed="${Math.abs(v - c.width) < 0.01}" title="${v} pt"><i style="width:${Math.max(3, Math.min(20, v * (hl ? 0.7 : 2.6)))}px;height:${Math.max(3, Math.min(20, v * (hl ? 0.7 : 2.6)))}px;background:${c.color};${hl ? 'border-radius:2px;opacity:.7' : ''}"></i></button>`).join('')}</div>
@@ -1079,7 +1105,7 @@ function inkClick(e) {
   const k = b.dataset.ink; if (!k) return false;
   if (k === 'pens') { openMenu(b, PENS.map(([p, l, d]) => ({ label: `${l}`, icon: 'pen_' + p, kbd: '', run: () => { inkApply({ pen: p }); if (!selectedAnn() && S.tool !== 'pen') setTool('pen'); buildToolsPressed(); } }))); return true; }
   if (k === 'more') { const on = (v) => (v ? 'check' : 'blank'); openMenu(b, [{ h: 'Smoothing' }, ...['Off', 'Light', 'Medium', 'Strong', 'Strongest'].map((l, i) => ({ label: l, icon: on(INK.smooth === i), run: () => { INK.smooth = i; saveInk(); } })), '-', { label: 'Use stylus pressure', icon: on(INK.pressure), run: () => { INK.pressure = !INK.pressure; saveInk(); } }, { label: 'Stylus only, finger scrolls', icon: on(INK.stylus), run: () => { INK.stylus = !INK.stylus; saveInk(); viewer.classList.toggle('stylus-only', INK.stylus); toast(INK.stylus ? 'Only the stylus draws. Fingers scroll and zoom' : 'Fingers and stylus both draw'); } }, { label: 'Hold to snap shapes', icon: on(INK.snap), run: () => { INK.snap = !INK.snap; lsSet('pdfmate.snap', INK.snap); saveInk(); } }, '-', { h: 'Opacity' }, ...[1, 0.8, 0.6, 0.4].map((v) => ({ label: Math.round(v * 100) + '%', icon: on(Math.abs((inkCfg().op == null ? 1 : inkCfg().op) - v) < 0.01), run: () => inkApply({ op: v }) })), '-', { h: 'Calligraphy nib angle' }, ...[30, 45, 60, 90].map((v) => ({ label: v + '°', icon: on(INK.nib === v), run: () => { INK.nib = v; saveInk(); } }))]); return true; }
-  if (k === 'clearpage') { const p = S.pages[S.current]; if (!p) return true; const n = p.annots.filter((a) => a.t === 'pen').length; if (!n) { toast('No ink on this page'); return true; } confirmSheet(`Clear ${n} ink stroke${n > 1 ? 's' : ''} on this page?`, 'Undo can bring them back.', 'Clear ink', () => { p.annots = p.annots.filter((a) => a.t !== 'pen'); drawOverlay(p); commit(); }); return true; }
+  if (k === 'clearpage') { const p = S.pages[S.current]; if (!p) return true; const n = p.annots.filter((a) => a.t === 'pen').length; if (!n) { toast('No ink on this page'); return true; } p.annots = p.annots.filter((a) => a.t !== 'pen'); drawOverlay(p); commit(); toast(`Cleared ${n} stroke${n > 1 ? 's' : ''}`, { action: ['Undo', undo] }); return true; }
   void fb; return false;
 }
 function inkContext(e) { const b = e.target.closest('[data-fav]'); if (!b) return; e.preventDefault(); const i = +b.dataset.fav; const c = inkCfg(); INK.favs[i] = [INK.pen, c.color, c.width]; saveInk(); refreshFormatBar(); toast('Saved this pen to the favourite slot'); }
@@ -1141,7 +1167,7 @@ function defaultPaperMenu(anchor) { const d = defPaper(); openMenu(anchor, [{ h:
 function createBlankDoc(name, W, H, n, paper) {
   if (S.pages.length) newTab();
   const pages = []; for (let i = 0; i < n; i++) { const p = { id: uid('p'), kind: 'blank', view: [0, 0, W, H], baseRot: 0, rot: 0, annots: [] }; if (paper && paper !== 'plain') p.paper = paper; pages.push(p); }
-  S.pages = pages; $('#docName').value = name; S.current = 0; if (innerWidth > 760) setSidebar(true); renderAll(); resetHistory(); setDirty(true); renderTabs(); updateChrome(); scheduleSave();
+  S.pages = pages; $('#docName').value = name; S.current = 0; if (innerWidth >= 1024) setSidebar(true); renderAll(); resetHistory(); setDirty(true); renderTabs(); updateChrome(); scheduleSave();
 }
 
 /* ---------- 3.12: Design studio (loaded on demand) ---------- */
@@ -1149,8 +1175,8 @@ async function openDesign(o = {}) {
   if (o instanceof Event) o = {};
   closeMenu(); closeSheet();
   try {
-    const m = await import('./design.js?v=8');
-    await m.openDesign({ PL, icon, toast, downloadBlob, print: () => openPrint(), openPdf: async (bytes, name) => { if (S.pages.length) newTab(); await addFiles([new File([bytes], name + '.pdf', { type: 'application/pdf' })]); } }, o);
+    const m = await import('./design.js?v=9');
+    await m.openDesign({ by: APP_BY, PL, icon, toast, downloadBlob, print: () => openPrint(), openPdf: async (bytes, name) => { if (S.pages.length) newTab(); await addFiles([new File([bytes], name + '.pdf', { type: 'application/pdf' })]); } }, o);
   } catch (e) { console.error(e); toast('The design studio could not open. Reload the app and try again', { err: true }); }
 }
 
@@ -1184,7 +1210,7 @@ function openNewPdf(o = {}) {
   $s('#npSize').addEventListener('change', paint); paint(); setTimeout(() => { const i = $s('#npName'); i.focus(); i.select(); }, 60);
 }
 async function blankPdfBytes(wmm, hmm, n, paper) {
-  const mm = 72 / 25.4; const W = wmm * mm, H = hmm * mm; const d = await PL.PDFDocument.create(); d.setProducer('Meridian PDF Mate by Tango Juliet Dev'); d.setCreator('Meridian PDF Mate');
+  const mm = 72 / 25.4; const W = wmm * mm, H = hmm * mm; const d = await PL.PDFDocument.create(); d.setProducer(APP_BY); d.setCreator(APP_NAME);
   const line = PL.rgb(0.78, 0.82, 0.88), dot = PL.rgb(0.62, 0.66, 0.72), red = PL.rgb(0.93, 0.6, 0.6);
   for (let k = 0; k < n; k++) {
     const p = d.addPage([W, H]);
@@ -1550,15 +1576,16 @@ function openOrganiser() {
   if (!S.pages.length) return; closeEditor(false);
   const st = { size: lsGet('pdfmate.orgSize', 'm') }; let anchor = null; let dragId = null;
   const B = (k, ic, l, t, cls = '') => `<button class="tbtn ${cls}" data-o="${k}" title="${t}">${icon(ic)}<span>${l}</span></button>`;
-  const fv = fullView('organiser', `<b class="fv-title">${icon('grid')} Organise pages</b><span class="fv-sub" id="orgInfo"></span><span class="fv-sp"></span>
-    ${B('all', 'check', 'Select all', 'Select all pages (Ctrl+A)')}${B('rotl', 'rotl', 'Left', 'Rotate selected pages left')}${B('rotr', 'rotr', 'Right', 'Rotate selected pages right')}${B('dup', 'dup', 'Duplicate', 'Duplicate selected pages')}${B('blank', 'blank', 'Blank', 'Insert a blank page after the selection')}${B('extract', 'extract', 'Extract', 'Save selected pages as a new PDF')}${B('del', 'trash', 'Delete', 'Delete selected pages (Delete key)', 'danger')}
-    <div class="seg fv-seg" role="group" aria-label="Thumbnail size"><button data-sz="s">S</button><button data-sz="m">M</button><button data-sz="l">L</button></div><button class="tbtn primary" data-close="1">Done</button>`);
+  const fv = fullView('organiser', `<b class="fv-title">${icon('grid')} Arrange pages</b><span class="fv-sub" id="orgInfo"></span><span class="fv-sp"></span>
+    ${B('all', 'check', 'Select all', 'Select all pages (Ctrl+A)')}${B('rotl', 'rotl', 'Left', 'Rotate selected pages left')}${B('rotr', 'rotr', 'Right', 'Rotate selected pages right')}${B('dup', 'dup', 'Duplicate', 'Duplicate selected pages')}${B('blank', 'blank', 'Blank', 'Insert a blank page after the selection')}${B('insert', 'merge', 'Insert', 'Insert pages from another PDF or photo after the selection')}${B('extract', 'extract', 'Extract', 'Save selected pages as a new PDF')}${B('del', 'trash', 'Delete', 'Delete selected pages (Delete key)', 'danger')}
+    <div class="seg fv-seg" role="group" aria-label="Thumbnail size"><button data-sz="s">S</button><button data-sz="m">M</button><button data-sz="l">L</button></div>${B('undo', 'undo', '', 'Undo (Ctrl+Z)')}${B('redo', 'redo', '', 'Redo (Ctrl+Shift+Z)')}<button class="tbtn primary" data-close="1">Done</button>`); { const h = fv.querySelector('.fv-head'); if (innerWidth < 600) h.insertBefore(h.querySelector('[data-close]'), h.children[1]); }
   const body = fv.querySelector('.fv-body'); const grid = document.createElement('div'); grid.className = 'org-grid'; body.appendChild(grid);
-  const info = () => { const n = S.selPages.size; fv.querySelector('#orgInfo').textContent = `${S.pages.length} page${S.pages.length > 1 ? 's' : ''}${n ? ` · ${n} selected` : ' · click to select, Shift or Ctrl for more, drag to reorder'}`; fv.querySelectorAll('[data-o]:not([data-o="all"]):not([data-o="blank"])').forEach((b) => { b.disabled = !n; }); fv.querySelectorAll('[data-sz]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sz === st.size)); };
+  const info = () => { const n = S.selPages.size; fv.querySelector('#orgInfo').textContent = `${S.pages.length} page${S.pages.length > 1 ? 's' : ''}${n ? ` · ${n} selected` : ' · click to select, Shift or Ctrl for more, drag to reorder'}`; fv.querySelectorAll('[data-o]:not([data-o="all"]):not([data-o="blank"]):not([data-o="insert"]):not([data-o="undo"]):not([data-o="redo"])').forEach((b) => { b.disabled = !n; }); fv.querySelector('[data-o="undo"]').disabled = !S.hist.length; fv.querySelector('[data-o="redo"]').disabled = !S.fut.length; fv.querySelectorAll('[data-sz]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sz === st.size)); };
   const mark = () => { $$('.org-tile', grid).forEach((t) => t.classList.toggle('sel', S.selPages.has(t.dataset.id))); info(); markThumbs(); };
+  const orgIO = new IntersectionObserver((es) => { for (const e of es) { if (!e.isIntersecting) continue; orgIO.unobserve(e.target); const p = pageById(e.target.dataset.id); if (p) paintThumb(p, e.target.querySelector('canvas')).catch(() => {}); } }, { root: body, rootMargin: '400px 0px' });
   const fill = () => {
-    grid.dataset.size = st.size; grid.innerHTML = '';
-    S.pages.forEach((p, i) => { const t = document.createElement('div'); t.className = 'org-tile'; t.draggable = true; t.dataset.id = p.id; t.innerHTML = `<div class="org-cv"><canvas></canvas></div><span class="org-n">${i + 1}</span>`; grid.appendChild(t); paintThumb(p, t.querySelector('canvas')).catch(() => {}); });
+    orgIO.disconnect(); grid.dataset.size = st.size; grid.innerHTML = '';
+    S.pages.forEach((p, i) => { const t = document.createElement('div'); t.className = 'org-tile'; t.draggable = true; t.dataset.id = p.id; t.innerHTML = `<div class="org-cv"><canvas></canvas></div><span class="org-n">${i + 1}</span>`; grid.appendChild(t); orgIO.observe(t); });
     mark();
   };
   const sync = () => { const ids = new Set(S.pages.map((p) => p.id)); for (const id of [...S.selPages]) if (!ids.has(id)) S.selPages.delete(id); fill(); };
@@ -1588,6 +1615,8 @@ function openOrganiser() {
     const k = b.dataset.o; if (!k) return;
     if (k === 'all') { if (S.selPages.size === S.pages.length) S.selPages.clear(); else S.pages.forEach((p) => S.selPages.add(p.id)); mark(); return; }
     if (k === 'extract') { await extractPages(); return; }
+    if (k === 'undo' || k === 'redo') { k === 'undo' ? undo() : redo(); sync(); return; }
+    if (k === 'insert') { const tps = targetPages(); const last = tps[tps.length - 1]; const at = S.selPages.size && last ? S.pages.indexOf(last) + 1 : S.pages.length; const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true; inp.accept = 'application/pdf,.pdf,image/*'; inp.onchange = async () => { await addFiles([...inp.files], at); sync(); }; inp.click(); return; }
     if (k === 'blank') { const tps = targetPages(); const last = tps[tps.length - 1]; const at = last ? S.pages.indexOf(last) + 1 : S.pages.length; newBlank(at, last || S.pages[0]); sync(); return; }
     if (k === 'del' && S.selPages.size >= S.pages.length) { toast('Keep at least one page. To start over, close the document.', { err: true }); return; }
     pageAction(k); if (k === 'dup' || k === 'del') { if (k === 'del') S.selPages.clear(); } sync();
@@ -1629,19 +1658,12 @@ function initScrollbars() {
 }
 
 /* ---------- Bridge night mode (3.7) ---------- */
-const NIGHT_LEVELS = [[1, 'Brightest'], [0.8, 'Bright'], [0.6, 'Medium'], [0.42, 'Dim'], [0.28, 'Darkest']];
 function applyNight() {
   const v = lsGet('pdfmate.night', 'off'); const root = document.documentElement; const on = v !== 'off';
-  if (on) { root.dataset.night = 'on'; root.style.setProperty('--night-b', String(v)); root.setAttribute('data-theme', 'dark'); } else if (root.dataset.night) { delete root.dataset.night; root.style.removeProperty('--night-b'); root.setAttribute('data-theme', curTheme()); }
-  $$('meta[name="theme-color"]').forEach((m) => { if (!m.dataset.orig) m.dataset.orig = m.content; m.content = on ? '#000000' : m.dataset.orig; });
-  const b = $('#btnNight'); if (b) b.setAttribute('aria-pressed', on);
-  $$('#tools [data-act="night"]').forEach((x) => x.setAttribute('aria-pressed', on));
+  if (on) { root.dataset.night = 'on'; root.style.setProperty('--night-b', String(v)); root.setAttribute('data-theme', 'night'); } else { delete root.dataset.night; root.style.removeProperty('--night-b'); root.setAttribute('data-theme', curTheme()); }
+  $$('meta[name="theme-color"]').forEach((m) => { m.content = getComputedStyle(root).getPropertyValue(S.pages.length ? '--surface' : '--canvas').trim() || '#ffffff'; });
 }
-function toggleNight(anchor) {
-  const v = lsGet('pdfmate.night', 'off');
-  if (v === 'off') { lsSet('pdfmate.night', lsGet('pdfmate.nightLast', 0.6)); applyNight(); toast('Night mode on. Tap the moon again for brightness'); return; }
-  openMenu(anchor || $('#btnNight'), [{ h: 'Night brightness' }, ...NIGHT_LEVELS.map(([k, l]) => ({ label: l, icon: Math.abs(k - v) < 0.01 ? 'check' : 'moon', run: () => { lsSet('pdfmate.night', k); lsSet('pdfmate.nightLast', k); applyNight(); } })), '-', { label: 'Turn night mode off', icon: 'close', run: () => { lsSet('pdfmate.night', 'off'); applyNight(); } }]);
-}
+function toggleNight() { setTheme(themeKey() === 'night' ? 'auto' : 'night'); }
 
 /* ---------- Split screen (3.7) ---------- */
 const SPL = { open: false, tabId: null, zoom: 0, link: lsGet('pdfmate.splitLink', false), io: null, z: 1, lock: 0 };
@@ -1822,7 +1844,7 @@ function closeTab(i, force) {
 function closeDoc() { closeTab(WS.active, true); }
 function renderTabs() {
   const bar = $('#tabbar'); const list = $('#tabList'); if (!bar) return;
-  const show = WS.list.length > 1 || S.pages.length > 0; bar.hidden = !show; document.body.classList.toggle('has-tabs', show);
+  const show = WS.list.length > 1; bar.hidden = !show; document.body.classList.toggle('has-tabs', show);
   list.innerHTML = WS.list.map((t, k) => {
     const on = k === WS.active; const name = on ? ($('#docName').value || 'Untitled') : t.name; const dirty = on ? S.dirty : t.dirty; const n = on ? S.pages.length : t.pages.length;
     return `<div class="dtab${on ? ' on' : ''}${dirty ? ' dirty' : ''}" role="tab" aria-selected="${on}" tabindex="${on ? 0 : -1}" data-k="${k}" title="${esc(name)}${n ? ` (${n} page${n > 1 ? 's' : ''})` : ''}">${icon('blank')}<span class="dt-name">${esc(name)}</span><button class="dt-x" data-x="${k}" aria-label="Close ${esc(name)}" tabindex="-1">${icon('close')}</button><i class="dt-dot" aria-hidden="true"></i></div>`;
@@ -1917,7 +1939,7 @@ async function restoreSession() {
     if (tabs.length) {
       WS.list = tabs; WS.active = -1; loadTab(Math.min(ses.active || 0, tabs.length - 1));
       for (const t of WS.list) { const keep = { pages: S.pages }; t.last = JSON.stringify({ pages: t.pages, vals: [...S.docs.values()].map((d) => [d.id, d.values]) }); }
-      S.last = WS.list[WS.active].last; if (innerWidth > 760) setSidebar(true);
+      S.last = WS.list[WS.active].last; if (innerWidth >= 1024) setSidebar(true);
       toast(`Restored ${tabs.length} document${tabs.length > 1 ? 's' : ''}`);
     }
   } catch (e) { console.warn('restore', e); }
@@ -1932,15 +1954,15 @@ async function openRecent(id) {
   if (S.pages.length) newTab();
   const t = WS.list[WS.active]; t.id = r.id;
   S.pages = pages; S.meta = r.meta || null; $('#docName').value = r.name; resetHistory(); setDirty(false);
-  renderAll(); if (innerWidth > 760) setSidebar(true); renderTabs(); scheduleSave();
+  renderAll(); if (innerWidth >= 1024) setSidebar(true); renderTabs(); scheduleSave();
 }
-async function forgetRecent(id) { const recent = ((await kvGet('recent')) || []).filter((r) => r.id !== id); await kvSet('recent', recent); renderRecents(recent); scheduleSave(); }
+async function forgetRecent(id) { const all = (await kvGet('recent')) || []; const recent = all.filter((r) => r.id !== id); await kvSet('recent', recent); renderRecents(recent); scheduleSave(); toast('Removed from Recent', { action: ['Undo', async () => { await kvSet('recent', all); renderRecents(all); }] }); }
 async function renderRecents(list) {
   const box = $('#recents'); if (!box) return; if (!list) list = (await kvGet('recent')) || [];
-  if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
+  $('#hmNone').hidden = !!list.length; if (!list.length) { box.hidden = true; box.innerHTML = ''; return; }
   const fmt = (ms) => { const d = new Date(ms), now = new Date(); return d.toDateString() === now.toDateString() ? d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : d.toLocaleDateString([], { day: 'numeric', month: 'short' }); };
   box.hidden = false;
-  box.innerHTML = `<div class="rc-h">Recent</div><div class="rc-grid">${list.slice(0, 8).map((r) => `<div class="rc" role="button" tabindex="0" data-rid="${r.id}" aria-label="Open ${esc(r.name)}"><div class="rc-th">${r.thumb ? `<img src="${r.thumb}" alt="">` : icon('blank')}</div><div class="rc-t">${esc(r.name)}</div><div class="rc-m">${r.n} page${r.n > 1 ? 's' : ''} · ${fmt(r.at)}</div><button class="rc-x" data-forget="${r.id}" aria-label="Remove ${esc(r.name)} from recent">${icon('close')}</button></div>`).join('')}</div>`;
+  box.innerHTML = `<div class="rc-grid">${list.slice(0, 8).map((r) => `<div class="rc" role="button" tabindex="0" data-rid="${r.id}" aria-label="Open ${esc(r.name)}"><div class="rc-th">${r.thumb ? `<img src="${r.thumb}" alt="">` : icon('blank')}</div><div class="rc-t">${esc(r.name)}</div><div class="rc-m">${r.n} page${r.n > 1 ? 's' : ''} · ${fmt(r.at)}</div><button class="rc-x" data-forget="${r.id}" aria-label="Remove ${esc(r.name)} from recent">${icon('close')}</button></div>`).join('')}</div>`;
 }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') { clearTimeout(saveT); saveSession(); } });
 addEventListener('pagehide', () => { clearTimeout(saveT); saveSession(); });
@@ -1963,11 +1985,14 @@ const pagesEl = $('#pages'), viewer = $('#viewer');
 let io = null;
 function fitZoom() {
   if (!S.pages.length) return 1;
-  const avail = Math.max(200, viewer.clientWidth - (innerWidth <= 760 ? 24 : 64));
+  let avail = Math.max(200, viewer.clientWidth - (innerWidth < 600 ? 16 : 48));
+  // Opening a file leaves room for the options panel beside the page. "Fit width" uses the whole window.
+  if (!S.fitFull && innerWidth >= 1024) avail = Math.min(avail, Math.max(700, viewer.clientWidth - 2 * 312));
   const ws = S.pages.map((p) => geo(p).w).sort((a, b) => a - b);
   const target = ws[ws.length - 1];
-  return clamp(avail / target, 0.25, innerWidth <= 760 ? 3 : 1.6);
+  return clamp(avail / target, 0.25, innerWidth < 600 || S.fitFull ? 3 : 1.6);
 }
+function fitWidth() { S.fitFull = true; setZoom(0, true); }
 function renderAll() {
   closeEditor(true);
   if (S.fit) S.zoom = fitZoom();
@@ -1991,7 +2016,7 @@ function renderAll() {
 function pageEl(id) { return pagesEl.querySelector(`.page[data-id="${id}"]`); }
 const pageById = (id) => S.pages.find((p) => p.id === id);
 /* ---------- Render pipeline: queued, cached, detail layer for zoomed drawings ---------- */
-const isPhone = () => innerWidth <= 760 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
+const isPhone = () => innerWidth < 600 || (navigator.deviceMemory && navigator.deviceMemory <= 4);
 const BASE_MAX = () => (isPhone() ? 5e6 : 9e6);     // pixels for one whole-page canvas
 const DETAIL_MAX = () => (isPhone() ? 6e6 : 14e6);  // pixels for the sharp on-screen part
 const MEM_MAX = () => (isPhone() ? 24e6 : (navigator.deviceMemory || 4) >= 8 ? 64e6 : 40e6); // pixels kept across all page canvases
@@ -2463,7 +2488,8 @@ function renderThumbs() {
   $('#sbTitle').textContent = S.pages.length ? `${S.pages.length} page${S.pages.length > 1 ? 's' : ''}` : 'Pages';
 }
 function markThumbs() {
-  $$('.thumb', sbList).forEach((b, i) => { b.classList.toggle('current', i === S.current); b.classList.toggle('sel', S.selPages.has(b.dataset.id)); });
+  $$('.thumb', sbList).forEach((b, i) => { b.classList.toggle('current', i === S.current); b.classList.toggle('sel', S.selPages.has(b.dataset.id)); if (i === S.current) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current'); }); $('#sidebar').classList.toggle('has-sel', S.selPages.size > 0);
+  $('#sbTitle').textContent = S.selPages.size ? `${S.selPages.size} selected` : S.pages.length ? `${S.pages.length} page${S.pages.length > 1 ? 's' : ''}` : 'Pages';
 }
 function scheduleThumb(id) { const tb = sbList.querySelector(`.thumb[data-id="${id}"]`); if (tb && !tb._seen) { const r = tb.getBoundingClientRect(), lr = sbList.getBoundingClientRect(); if (!sbList.offsetParent || r.bottom < lr.top - 400 || r.top > lr.bottom + 400) { return; } tb._seen = true; } thumbQ.add(id); if (!thumbBusy) setTimeout(runThumbs, 60); }
 async function runThumbs() {
@@ -2476,25 +2502,25 @@ async function runThumbs() {
   }
   thumbBusy = false;
 }
-async function basePageBitmap(p, s) {
-  const key = p.id + '|' + tr(p);
+async function basePageBitmap(p, s, sharp) {
+  const key = p.id + '|' + tr(p) + (sharp ? '|s' : '');
   if (thumbCache.has(key)) { const c0 = thumbCache.get(key); thumbCache.delete(key); thumbCache.set(key, c0); return c0; }
   const g = geo(p); const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(g.w * s)); c.height = Math.max(1, Math.round(g.h * s));
   const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
   if (p.kind === 'pdf') {
     await renderIdle(); const el = pageEl(p.id); const mc = el && el.firstElementChild;
     const sn = SNAP.get(p.id + '|' + tr(p));
-    if (mc && mc.width && el._rot === tr(p)) { x.imageSmoothingQuality = 'high'; x.drawImage(mc, 0, 0, c.width, c.height); }
-    else if (sn) { const bmp = await createImageBitmap(sn.blob); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); }
+    if (mc && mc.width && el._rot === tr(p) && (!sharp || mc.width >= c.width * 0.9)) { x.imageSmoothingQuality = 'high'; x.drawImage(mc, 0, 0, c.width, c.height); }
+    else if (sn && !sharp) { const bmp = await createImageBitmap(sn.blob); x.imageSmoothingQuality = 'high'; x.drawImage(bmp, 0, 0, c.width, c.height); }
     else { const pg = await S.docs.get(p.docId).pdf.getPage(p.index + 1); await pg.render({ canvasContext: x, viewport: pg.getViewport({ scale: s, rotation: tr(p) }) }).promise; }
   }
   else drawPaperCanvas(x, p, s);
   if (p.kind === 'img') { const t = g.t; x.setTransform(t[0] * s, t[1] * s, t[2] * s, t[3] * s, t[4] * s, t[5] * s); const [x0, y0, x1, y1] = p.view; x.transform(x1 - x0, 0, 0, -(y1 - y0), x0, y1); x.drawImage(S.imgs.get(p.imgId).el, 0, 0, 1, 1); }
-  thumbCache.set(key, c); while (thumbCache.size > 120) thumbCache.delete(thumbCache.keys().next().value); return c;
+  if (sharp) return c; thumbCache.set(key, c); while (thumbCache.size > 120) thumbCache.delete(thumbCache.keys().next().value); return c;
 }
-async function paintThumb(p, cv) {
-  const g = geo(p); const dpr = Math.min(devicePixelRatio || 1, 2); const s = Math.min(150 / g.w, 196 / g.h) * dpr;
-  const basec = await basePageBitmap(p, s);
+async function paintThumb(p, cv, scale) {
+  const g = geo(p); const dpr = Math.min(devicePixelRatio || 1, 2); const s = scale || Math.min(150 / g.w, 196 / g.h) * dpr;
+  const basec = await basePageBitmap(p, s, !!scale);
   cv.width = basec.width; cv.height = basec.height; cv.style.width = basec.width / dpr + 'px'; cv.style.height = basec.height / dpr + 'px';
   const x = cv.getContext('2d'); x.drawImage(basec, 0, 0);
   if (p.annots.length) {
@@ -2518,9 +2544,10 @@ function onScroll() {
   });
 }
 viewer.addEventListener('scroll', onScroll, { passive: true });
+viewer.addEventListener('pointerdown', () => { if (innerWidth < 1024 && !$('#app').classList.contains('no-sidebar')) setSidebar(false); });
 viewer.addEventListener('scroll', () => { if (!S.pages.length) return; if (RQ.dtask) { try { RQ.dtask.cancel(); } catch (e) {} } queueRender(140); }, { passive: true });
 const chromeH = () => { const t = document.getElementById('topchrome'); return t && getComputedStyle(t).position === 'absolute' ? t.offsetHeight : 0; };
-function scrollToPage(i, smooth = true) { const el = $$('.page', pagesEl)[i]; if (el) viewer.scrollTo({ top: el.offsetTop - 18 - chromeH(), behavior: smooth ? 'smooth' : 'auto' }); }
+function scrollToPage(i, smooth = true) { const el = $$('.page', pagesEl)[i]; if (el) viewer.scrollTo({ top: el.offsetTop - (document.body.classList.contains('tools-off') || innerWidth < 600 ? 12 : 72) - chromeH(), behavior: smooth ? 'smooth' : 'auto' }); }
 const ZMIN = 0.1, ZMAX = 48; // 7.5% to 3600%
 // Page point under the anchor (client coords) stays put while zooming.
 function zoomAnchor(ax, ay) {
@@ -2531,7 +2558,7 @@ function zoomAnchor(ax, ay) {
 function setZoom(z, fit = false, ax, ay) {
   if (!S.pages.length) return;
   const ratio = viewer.scrollTop / Math.max(1, viewer.scrollHeight); const anc = zoomAnchor(ax, ay);
-  S.fit = fit; S.zoom = fit ? fitZoom() : clamp(z, ZMIN, ZMAX);
+  S.fit = fit; if (!fit) S.fitFull = false; S.zoom = fit ? fitZoom() : clamp(z, ZMIN, ZMAX);
   closeEditor(false);
   S.pages.forEach((p) => { const el = pageEl(p.id); const g = geo(p); el.style.width = g.w * S.zoom + 'px'; el.style.height = g.h * S.zoom + 'px'; el.style.setProperty('--total-scale-factor', S.zoom); el.style.setProperty('--scale-factor', S.zoom); if (el._vis) { el._ov = true; drawOverlay(p, el); drawForm(p, el); } else el._ov = false; });
   if (FIND.q) paintFind();
@@ -3597,18 +3624,29 @@ viewer.addEventListener('touchstart', (e) => {
 }, { passive: true });
 viewer.addEventListener('touchmove', (e) => {
   if (!pinch || e.touches.length !== 2) return; e.preventDefault();
-  pinch.s = clamp(tdist(e.touches) / pinch.d, ZMIN / pinch.z, ZMAX / pinch.z); pagesEl.style.transform = `scale(${pinch.s})`;
+  pinch.s = clamp(tdist(e.touches) / pinch.d, ZMIN / pinch.z, ZMAX / pinch.z);
+  const r = viewer.getBoundingClientRect(); pinch.dx = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left - pinch.mx; pinch.dy = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top - pinch.my;
+  pagesEl.style.transform = `translate(${pinch.dx}px, ${pinch.dy}px) scale(${pinch.s})`;
 }, { passive: false });
 viewer.addEventListener('touchend', (e) => {
-  if (!pinch || e.touches.length >= 2) return; const { s, z, cx, cy, mx, my } = pinch; pinch = null;
+  if (!pinch || e.touches.length >= 2) return; const { s, z, cx, cy, mx, my, dx = 0, dy = 0 } = pinch; pinch = null;
   pagesEl.style.transform = ''; pagesEl.style.transformOrigin = '';
-  if (Math.abs(s - 1) < 0.02) return;
+  if (Math.abs(s - 1) < 0.02) { viewer.scrollLeft -= dx; viewer.scrollTop -= dy; return; }
   const nz = clamp(z * s, ZMIN, ZMAX); const k = nz / z; S.fit = false; S.zoom = nz;
   closeEditor(false);
   S.pages.forEach((p) => { const el = pageEl(p.id); const g = geo(p); el.style.width = g.w * S.zoom + 'px'; el.style.height = g.h * S.zoom + 'px'; el.style.setProperty('--total-scale-factor', S.zoom); el.style.setProperty('--scale-factor', S.zoom); drawOverlay(p, el); drawForm(p, el); });
-  viewer.scrollLeft = cx * k - mx; viewer.scrollTop = cy * k - my; rerenderVisible(); updateZoomLbl(); if (FIND.q) paintFind();
+  viewer.scrollLeft = cx * k - mx - dx; viewer.scrollTop = cy * k - my - dy; rerenderVisible(); updateZoomLbl(); if (FIND.q) paintFind();
 });
 
+// Double tap: fit the width, or zoom in where you tapped if it already fits.
+{
+  let t0 = 0, x0 = 0, y0 = 0, moved = false;
+  viewer.addEventListener('touchstart', (e) => { moved = e.touches.length !== 1; }, { passive: true }); viewer.addEventListener('touchmove', () => { moved = true; }, { passive: true });
+  viewer.addEventListener('touchend', (e) => {
+    if (moved || !S.pages.length || !['select', 'hand'].includes(S.tool) || e.target.closest('.ann,.handle,.handle-hit,input,textarea,select,button')) { t0 = 0; return; }
+    const c = e.changedTouches[0]; const now = e.timeStamp; if (now - t0 < 320 && Math.hypot(c.clientX - x0, c.clientY - y0) < 32) { e.preventDefault(); t0 = 0; if (S.fit) setZoom(S.zoom * 2, false, c.clientX, c.clientY); else setZoom(0, true, c.clientX, c.clientY); } else { t0 = now; x0 = c.clientX; y0 = c.clientY; }
+  });
+}
 /* ---------- Find in document ---------- */
 const FIND = { q: '', hits: [], i: -1, re: null, cs: !!lsGet('pdfmate.find.cs', false), ww: !!lsGet('pdfmate.find.ww', false), sel: -1 };
 const escRe = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -3700,35 +3738,40 @@ const lastInGroup = { shape: 'rect', mark: 'tick' };
 const CHEV = '<svg class="i chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 // Tool categories: the bar shows the categories, the ribbon under it shows the tools of the chosen one.
 const CATS = [
-  ['view', 'View', 'fitpage', ['t:select', 't:hand', '|', 'a:find', 'a:goto', '|', 'a:zout', 'a:zin', 'a:fitw', 'a:fitp', 'a:actual', '|', 'a:sview', 'a:reading', 'a:ruler', 'a:nav', '|', 'a:sidebar']],
-  ['comment', 'Comment', 'note', ['t:select', '|', 'a:hlt', 'a:ul', 'a:stk', '|', 't:note', 't:text', 't:hl', '|', 'g:shapes', 't:pen', '|', 't:tick', 't:cross', 'g:sign']],
-  ['draw', 'Draw', 'pen', ['t:select', 't:hand', '|', 'p:ballpoint', 'p:fountain', 'p:gel', 'p:pencil', 'p:marker', 'p:brush', 'p:calligraphy', 'p:highlighter', '|', 't:eraser', 't:lasso', '|', 'a:undo', 'a:redo']],
-  ['edit', 'Edit', 'edit', ['t:select', '|', 't:edittext', 't:objedit', '|', 't:text', 't:tbox', 'a:img', '|', 't:white', 't:crop']],
-  ['forms', 'Forms', 'form', ['t:select', '|', 'f:text', 'f:multi', 'f:check', 'f:radio', 'f:drop', 'f:date', 'f:sign', '|', 'a:fdetect', 'a:fexisting', 'a:ftry', '|', 'a:forms']],
-  ['fill', 'Fill & Sign', 'sign', ['t:select', '|', 'a:forms', 't:text', 't:tick', 't:cross', 'a:date', '|', 'a:sigs', 'g:sign', 'a:templates', '|', 'a:dsign', 'a:dids', 'a:dcheck']],
-  ['pages', 'Pages', 'blank', ['a:notebooks', 'a:nbsave', '|', 'a:newpdf', 'a:organise', '|', 'a:blank', 'a:paper', 'a:addfile', 'a:addphoto', 'a:scan', '|', 'a:prot', 'a:dupp', 'a:delp', 'a:reverse', 't:crop', '|', 'a:extract', '|', 'a:pnum', 'a:wm']],
-  ['design', 'Design', 'design', ['a:design', '|', 'a:dsnew', 'a:dstpl', 'a:dscal', '|', 'a:dslib']],
-  ['tools', 'Tools', 'lock', ['a:merge', 'a:split', '|', 't:measure', 't:area', '|', 't:redact', 'a:protect', 'a:clean', '|', 'a:ocr', 'a:compare', '|', 'a:word', 'a:export', 'a:print', 'a:props']]
+  ['fill', 'Fill', 'form', ['t:select', '|', 'a:forms', '|', 't:text', 't:tbox', 't:tick', 't:cross', 'a:date', 'a:img', '|', 'a:templates']],
+  ['sign', 'Sign', 'sign', ['t:select', '|', 'a:sigs', 'L:signature', '|', 'a:dsign', 'a:dids', 'a:dcheck']],
+  ['stamp', 'Stamp', 'stamp', ['t:select', '|', 'a:stamps', 'R:stamps', '|', 'L:stamp', 'a:impstamp']],
+  ['comment', 'Markup', 'hltext', ['t:select', '|', 'a:hlt', 'a:ul', 'a:stk', 't:hl', '|', 't:note', 'g:shapes', 't:pen', 't:eraser']],
+  ['pages', 'Pages', 'grid', ['a:organise', '|', 'a:blank', 'a:addfile', 'a:addphoto', 'a:scan', '|', 'a:prot', 'a:dupp', 'a:delp', 't:crop', '|', 'a:extract', 'a:pgmore']],
+  ['draw', 'Draw', 'pen', ['t:select', '|', 'p:ballpoint', 'p:fountain', 'p:gel', 'p:pencil', 'p:marker', 'p:brush', 'p:calligraphy', 'p:highlighter', '|', 't:eraser', 't:lasso']],
+  ['edit', 'Edit content', 'edit', ['t:select', '|', 't:edittext', 't:objedit', '|', 't:text', 't:tbox', 'a:img', '|', 't:white', 't:crop']],
+  ['forms', 'Build a form', 'fld_check', ['t:select', '|', 'f:text', 'f:multi', 'f:check', 'f:radio', 'f:drop', 'f:date', 'f:sign', '|', 'a:fdetect', 'a:fexisting', 'a:ftry']],
+  ['tools', 'Tools', 'props', ['a:merge', 'a:split', '|', 't:redact', 'a:protect', 'a:clean', '|', 'a:ocr', 'a:compare', '|', 'a:word', 'a:export', '|', 't:measure', 't:area', 'a:props']],
+  ['view', 'View', 'fitpage', ['t:select', 't:hand', '|', 'a:goto', 'a:fitw', 'a:fitp', 'a:actual', '|', 'a:reading', 'a:sview', '|', 'a:ruler', 'a:nav']],
+  ['design', 'Design studio', 'design', ['a:design', '|', 'a:dsnew', 'a:dstpl', 'a:dscal', '|', 'a:dslib']]
 ];
+// The five everyday groups are always visible. The rest live under More.
+const MAIN_CATS = ['fill', 'sign', 'stamp', 'comment', 'pages'];
 const TOOL_SHORT = { measure: 'Measure', area: 'Area', cloud: 'Cloud', select: 'Select', hand: 'Hand', text: 'Add text', tbox: 'Text box', edittext: 'Edit text', objedit: 'Edit objects', note: 'Note', hl: 'Box highlight', white: 'Whiteout', redact: 'Redact', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line', arrow: 'Arrow', darrow: 'Double arrow', shape: 'Shape', pen: 'Pen', eraser: 'Eraser', lasso: 'Lasso', tick: 'Tick', cross: 'Cross', crop: 'Crop', field: 'Form field' };
 const TOOL_KEY = { measure: 'M', area: 'K', cloud: 'C', select: 'V', hand: 'H', text: 'T', tbox: 'B', edittext: 'D', objedit: 'O', note: 'N', hl: 'U', white: 'W', redact: 'X', rect: 'R', ellipse: 'E', line: 'L', arrow: 'A', pen: 'P' };
 const TOOL_ICON = { eraser: 'eraser', lasso: 'lasso', measure: 'measure', area: 'area', cloud: 'cloud', select: 'select', hand: 'hand', text: 'text', tbox: 'tbox', edittext: 'edit', objedit: 'objedit', note: 'note', hl: 'hl', white: 'white', redact: 'redact', rect: 'rect', ellipse: 'ellipse', line: 'line', arrow: 'arrow', pen: 'pen', tick: 'tick', cross: 'cross', crop: 'crop', field: 'fld_text' };
 const RIB_ACT = {
   find: ['Search', 'search', 'Search text (Ctrl+F)', () => openFind()], goto: ['Go to page', 'goto', 'Go to page (Ctrl+G)', () => openGoto()],
   zin: ['Zoom in', 'zin', 'Zoom in (Ctrl +)', () => setZoom(S.zoom * 1.25)], zout: ['Zoom out', 'zout', 'Zoom out (Ctrl -)', () => setZoom(S.zoom / 1.25)],
-  fitw: ['Fit width', 'fit', 'Fit width (Ctrl 0)', () => setZoom(0, true)], fitp: ['Whole page', 'fitpage', 'Fit whole page', () => fitPage()],
+  fitw: ['Fit width', 'fit', 'Fit width (Ctrl 0)', () => fitWidth()], fitp: ['Whole page', 'fitpage', 'Fit whole page', () => fitPage()],
   sidebar: ['Pages panel', 'sidebar', 'Show or hide the pages panel', () => $('#btnSidebar').click(), true], theme: ['Appearance', 'theme', 'Light, dark or system', () => { cycleTheme(); toast('Appearance: ' + themeLabel()); }, true], keys: ['Shortcuts', 'kbd', 'Keyboard shortcuts (?)', () => openShortcuts(), true],
   img: ['Image', 'photo', 'Insert an image from a file', () => $('#fileInsertImg').click()],
   forms: ['Form fields', 'form', 'List and fill the form fields in this PDF', () => { const n = [...S.docs.values()].reduce((k, d) => k + d.fields.length, 0); if (!n) { toast('This PDF has no form fields. Use Add text, Tick and Cross to fill it.'); return; } openFormList(); }],
   date: ['Date', 'text', 'Place today\'s date', () => { const d = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase(); pickStamp({ text: d, color: '#000000', plain: true }); }],
-  sigs: ['Signature', 'sign', 'Signatures and saved stamps', () => openLibrary()], templates: ['Templates', 'form', 'Ready-made forms and templates', () => openTemplates(), true],
+  pgmore: ['More', 'more', 'Page numbers, watermark, paper style, reverse order', () => { const b = $('#tools [data-act="pgmore"]'); openMenu(b, [...['pnum', 'wm', 'reverse'].map((k) => ({ label: RIB_ACT[k][0], icon: RIB_ACT[k][1], run: () => RIB_ACT[k][3]() })), { label: RIB_ACT.paper[0], icon: 'grid', run: () => setTimeout(() => paperMenu(b), 0) }]); }],
+  sigs: ['Signature', 'sign', 'Signatures and saved stamps', () => openLibrary()], stamps: ['All stamps', 'stamp', 'See every stamp, then tap one to place it', () => openStamps()], impstamp: ['Import stamp', 'photo', 'Add your ship\'s stamp from a photo or scan', () => $('#fileStamp').click()], templates: ['Templates', 'form', 'Ready-made forms and templates', () => openTemplates()],
   blank: ['Blank page', 'blank', 'Insert a blank page after the current one', () => pageAction('blank')], merge: ['Merge PDFs', 'merge', 'Combine several PDFs or photos: put them in order and choose where they go', () => openMerge()], addfile: ['Add file', 'merge', 'Add pages from another PDF or image', () => $('#fileAdd').click()], addphoto: ['Photos', 'photo', 'Add photos as pages', () => $('#fileImg').click(), true],
   scan: ['Scan', 'scan', 'Scan with the camera', () => startScan(), true], prot: ['Rotate', 'rotr', 'Rotate the current or selected pages', () => pageAction('rotr')], dupp: ['Duplicate', 'dup', 'Duplicate the current or selected pages', () => pageAction('dup')], delp: ['Delete', 'trash', 'Delete the current or selected pages', () => pageAction('del')],
   pnum: ['Page numbers', 'pagenum', 'Add page numbers', () => openPageNumbers()], wm: ['Watermark', 'watermark', 'Add a watermark', () => openWatermark()],
   split: ['Split PDF', 'split', 'Cut this PDF into separate files: every page, every few pages, where you click, or custom ranges', () => openSplit()], export: ['Export', 'download', 'Export pages as images or text', () => openExport()],
   ocr: ['Recognise text', 'ocr', 'Make scanned pages searchable (OCR)', () => openOcr()], compare: ['Compare', 'compare', 'Compare with another PDF', () => openCompare()],
   print: ['Print', 'print', 'Print (Ctrl+P)', () => openPrint()], props: ['Properties', 'props', 'Document title, author and details', () => openProps(), true],
-  actual: ['Actual size', 'zin', 'Show at real paper size', () => setZoom(96 / 72), true], tour: ['Tour', 'tour', 'Show the quick tour', () => startTour(true), true],
+  actual: ['Actual size', 'one2one', 'Show at real paper size', () => setZoom(96 / 72), true], tour: ['Tour', 'tour', 'Show the quick tour', () => startTour(true), true],
   hlt: ['Highlight', 'hltext', 'Highlight the selected text', () => selMark('hl')], ul: ['Underline', 'ul', 'Underline the selected text', () => selMark('ul')], stk: ['Strikeout', 'stk', 'Strike through the selected text', () => selMark('st')],
   extract: ['Extract', 'extract', 'Save the current or selected pages as a new PDF', () => extractPages()], reverse: ['Reverse', 'reverse', 'Reverse the page order', () => reversePages(), true],
   protect: ['Password', 'lock', 'Protect with a password (AES-256)', () => openProtect()], clean: ['Remove info', 'clean', 'Leave out title, author and keywords when saving', () => removeInfo(), true],
@@ -3736,7 +3779,7 @@ const RIB_ACT = {
   reading: ['Reading', 'reading', 'Reading mode: the text as one clean column with adjustable size', () => openReading()],
   ruler: ['Ruler', 'ruler', 'Reading ruler: highlights the line you are reading. Click a line or use the arrow keys', () => toggleRuler()],
   nav: ['Navigator', 'navmap', 'Navigator: a small map of the page when zoomed in', () => toggleNav(), true],
-  paper: ['Paper', 'grid', 'Lined, grid, dots and other paper for blank pages, and the default for new ones', () => paperMenu($('#tools [data-act="paper"]'))],
+  paper: ['Paper', 'grid', 'Lined, grid, dots and other paper for blank pages, and the default for new ones', () => paperMenu($('#tools [data-act="pgmore"]') || $('#btnMore'))],
   undo: ['Undo', 'undo', 'Undo (Ctrl+Z)', () => undo()], redo: ['Redo', 'redo', 'Redo (Ctrl+Shift+Z)', () => redo()],
   dslib: ['My designs', 'grid', 'All your albums, calendars, posters, CVs and slides', () => openDesign({ action: 'library' })],
   dstpl: ['Templates', 'form', '300 ready-made pages: CVs, posters, invitations, wedding, social posts, planners, menus, cards, certificates, slides and ship templates', () => openDesign({ tab: 'templates' })],
@@ -3763,7 +3806,7 @@ const RIB_ACT = {
   sview: ['Split screen', 'split2', 'Two documents side by side. Drag pages across to copy them', () => openSplitView()],
   night: ['Night', 'moon', 'Bridge night mode: red light that keeps your night vision', () => toggleNight($('#tools [data-act="night"]')), true]
 };
-S.cat = lsGet('pdfmate.cat', 'comment'); if (!CATS.some((c) => c[0] === S.cat)) S.cat = 'comment';
+S.cat = lsGet('pdfmate.cat', 'fill'); if (!CATS.some((c) => c[0] === S.cat)) S.cat = 'fill';
 const catOf = (k) => CATS.find((c) => c[0] === k) || CATS[1];
 
 // Plain names and one-line help for every toolbar button. Short where the name says it all.
@@ -3794,13 +3837,13 @@ Object.assign(TOOL_SHORT, { hand: 'Hand', hl: 'Highlight area', objedit: 'Edit c
     hlt: [null, 'Highlight the text you selected. Select text first with the Select tool'], ul: [null, 'Underline the text you selected'], stk: ['Strike', 'Strike through the text you selected'],
     img: ['Image', 'Put a picture from your device on the page'],
     forms: ['Fill form', 'See every form field in this PDF and fill them in one list'], date: [null, 'Place today\'s date. Click where it goes'],
-    sigs: ['My signatures', 'Draw, type or upload your signature, and reuse saved ones'], templates: ['Form templates', 'Ready-made forms to fill in'],
+    sigs: ['Signatures', 'Draw or import your signature, and reuse saved ones'], templates: ['Form templates', 'Ready-made forms to fill in'],
     dsign: [null, 'Sign with a digital ID so any later change to the PDF shows up'], dids: [null, 'Create, import or back up the digital IDs you sign with'], dcheck: ['Verify signatures', 'Check whether the digital signatures in this PDF are valid'],
     fdetect: [null, 'Turn blank lines (____) and empty boxes into fillable fields'], fexisting: [null, 'Move, resize, rename or delete the fields already in this PDF'], ftry: ['Test form', 'Open a copy with working fields to try them out'],
     notebooks: [null, 'Your library of saved PDFs and notebooks, with folders (Ctrl+Shift+L)'], nbsave: [null, 'Keep an editable copy of this PDF in Notebooks'],
-    newpdf: [null, 'Start a new empty PDF: size, pages, lined or grid paper'], organise: ['Arrange pages', 'See all pages in a big grid to sort, rotate, copy or delete them'],
+    newpdf: [null, 'Start a new empty PDF: size, pages, lined or grid paper'], organise: ['Arrange', 'See all pages in a big grid to sort, rotate, copy or delete them'],
     blank: [null, 'Add an empty page after this one'], paper: ['Paper style', 'Lined, grid or dotted paper for blank pages'], addfile: [null, 'Add pages from another PDF or photo after this page'],
-    addphoto: ['Add photos', 'Add photos as new pages'], scan: [null, 'Use your camera to scan paper documents'],
+    addphoto: ['Photos', 'Add photos as new pages'], scan: [null, 'Use your camera to scan paper documents'],
     prot: [null, 'Turn this page, or the selected pages'], dupp: [null, 'Make a copy of this page, or the selected pages'], delp: [null, 'Delete this page, or the selected pages'], reverse: ['Reverse order', 'Flip the page order, last page first'],
     extract: ['Extract pages', 'Save this page, or the selected pages, as a new PDF'], pnum: [null, 'Number every page'], wm: [null, 'Put text like DRAFT or CONFIDENTIAL across the pages'],
     protect: ['Password', 'Lock the PDF with a password'], clean: ['Hide details', 'Leave out title, author and keywords when you save'],
@@ -3809,10 +3852,29 @@ Object.assign(TOOL_SHORT, { hand: 'Hand', hl: 'Highlight area', objedit: 'Edit c
   };
   for (const [k, [n, t]] of Object.entries(R)) if (RIB_ACT[k]) { if (n) RIB_ACT[k][0] = n; if (t) RIB_ACT[k][2] = t; }
 }
-const CAT_TIPS = { view: 'Zoom, fit, reading mode and split screen', comment: 'Highlight, notes, shapes and stamps for reviewing', draw: 'Pens, highlighter and eraser for handwriting', edit: 'Change the text and images already in the PDF', forms: 'Build a fillable form', fill: 'Fill in a form, sign it and add dates', pages: 'Add, remove, turn and rearrange pages', design: 'Design studio for albums, posters, CVs and more', tools: 'Merge, split, protect, convert and more' };
+const CAT_TIPS = { view: 'Zoom, fit, reading mode and split screen', comment: 'Highlight, notes, shapes and pen', draw: 'Pens, highlighter and eraser for handwriting', edit: 'Change the text and images already in the PDF', forms: 'Build a fillable form', fill: 'Fill in a form: fields, text, ticks and dates', sign: 'Add your signature or a digital ID', stamp: 'APPROVED, RECEIVED and your ship\'s stamp', pages: 'Add, remove, turn and rearrange pages', design: 'Design studio for albums, posters, CVs and more', tools: 'Merge, split, protect, convert and more' };
 function buildCats() {
-  $('#cats').innerHTML = '<span class="cat-ind" aria-hidden="true"></span><span class="cat cat-probe" aria-selected="true" aria-hidden="true"></span>' + CATS.map(([k, label, ic]) => `<button class="cat" role="tab" data-cat="${k}" aria-selected="${k === S.cat}" data-tip="${CAT_TIPS[k] || label}">${icon(ic)}<span>${label}</span></button>`).join('');
+  const main = MAIN_CATS.includes(S.cat); const cur = catOf(S.cat);
+  $('#cats').innerHTML = '<span class="cat-ind" aria-hidden="true"></span><span class="cat cat-probe" aria-selected="true" aria-hidden="true"></span>'
+    + MAIN_CATS.map(catOf).map(([k, label]) => `<button class="cat" role="tab" data-cat="${k}" aria-selected="${k === S.cat}" data-tip="${CAT_TIPS[k] || label}"><span>${label}</span></button>`).join('')
+    + `<button class="cat cat-more" role="tab" data-cat="${main ? 'more' : S.cat}" aria-selected="${!main}" aria-haspopup="menu" data-tip="Draw, edit content, build a form, tools, view and design"><span>${main ? 'More' : cur[1]}</span>${CHEV.replace('i chev', 'i')}</button>`;
   $('#cats').classList.add('ind'); requestAnimationFrame(() => catInd(false));
+  $('#dock').innerHTML = MAIN_CATS.map(catOf).map(([k, label, ic]) => `<button data-dock="${k}" aria-expanded="false">${icon(ic)}<span>${label}</span></button>`).join('');
+}
+function moreCats(anchor) {
+  openMenu(anchor, CATS.filter((c) => !MAIN_CATS.includes(c[0])).map(([k, label, ic]) => ({ label, icon: k === S.cat ? 'check' : ic, run: () => pickCat(k) })));
+}
+// Choosing a group shows its tools. Choosing it again puts them away, so only the page is left.
+function pickCat(k) {
+  if (k === 'design') { openDesign(); return; }
+  if (innerWidth < 600) { S.toolSheet = true; setCat(k); toolSheet(true); return; }
+  const same = k === S.cat && !document.body.classList.contains('tools-off'); toolsOff(same); if (!same) setCat(k);
+}
+function toolsOff(off) { document.body.classList.toggle('tools-off', off); $('#ribbon').hidden = off; }
+function toolSheet(on) {
+  if (on) hideToast();
+  document.body.classList.toggle('sheet-tools', on); $$('#dock [data-dock]').forEach((b) => b.setAttribute('aria-expanded', on && b.dataset.dock === S.cat));
+  const t = $('#tools'); t.style.transform = ''; if (on) { t.scrollTop = 0; const f = t.querySelector('button'); if (f) f.focus({ preventScroll: true }); }
 }
 const RMOT = matchMedia('(prefers-reduced-motion: reduce)');
 // The selected tab's look comes from a hidden probe, so the sliding pill matches every theme.
@@ -3823,7 +3885,7 @@ function catInd(anim = true) {
   const cs = getComputedStyle(pr); ind.style.background = cs.backgroundColor; ind.style.backgroundImage = cs.backgroundImage; ind.style.boxShadow = cs.boxShadow; ind.style.borderRadius = cs.borderRadius;
   const first = !ind.dataset.on; const still = !anim || first || RMOT.matches;
   if (still) ind.style.transition = 'none';
-  ind.style.opacity = 1; ind.style.width = b.offsetWidth + 'px'; ind.style.height = b.offsetHeight + 'px'; ind.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`; ind.dataset.on = 1;
+  ind.style.opacity = 1; ind.style.width = b.offsetWidth + 'px'; ind.style.height = b.offsetHeight + 'px'; ind.style.transform = `translate(${b.offsetLeft}px, ${b.offsetTop}px)`; ind.dataset.x = b.offsetLeft; ind.dataset.y = b.offsetTop; ind.dataset.on = 1;
   if (still) { void ind.offsetWidth; ind.style.transition = ''; }
 }
 addEventListener('resize', () => catInd(false));
@@ -3832,40 +3894,37 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => setT
 if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => catInd(false));
 function buildTools() {
   const [ck, clabel, cic, items] = catOf(S.cat);
-  let html = `<button class="tool catsw" data-catsw="1" aria-label="Change tool category" data-tip="Tool category">${icon(cic)}<span class="tl">${clabel}</span>${CHEV}</button><span class="rsep catsep"></span>`;
+  let html = ''; void cic; $('#tools').dataset.title = clabel;
   for (const it of items) {
     if (it === '|') { html += '<span class="rsep" aria-hidden="true"></span>'; continue; }
     const [kind, k] = it.split(':');
-    if (kind === 't') { const tip = TOOL_TIPS[k] || ({ eraser: 'Eraser: rub out ink strokes', lasso: 'Lasso: loop around strokes to select them', measure: 'Measure distance, to scale', area: 'Measure area, to scale', cloud: 'Revision cloud' })[k] || (TOOLS.find((x) => x[0] === k) || Object.values(GROUPS).flat().find((x) => x[0] === k) || [k, TOOL_SHORT[k]])[1]; const key = TOOL_KEY[k]; html += `<button class="tool${['pen', 'rect', 'ellipse', 'line', 'arrow', 'cloud', 'tick', 'cross'].includes(k) && ck === 'comment' ? ' shp' : ''}" data-tool="${k}" aria-pressed="${k === S.tool}" aria-label="${TOOL_SHORT[k]}" data-tip="${tip.replace(/\s*\([A-Z]\)$/, '')}${key ? ' (' + key + ')' : ''}">${icon(TOOL_ICON[k])}<span class="tl">${TOOL_SHORT[k]}</span></button>`; }
+    if (kind === 'R') { html += recentStamps().slice(0, 4).map((st) => `<button class="tool stampchip" data-stamp="${esc(st.text)}" data-tip="Place ${esc(st.text)}" aria-label="Stamp ${esc(st.text)}"><b style="--c:${st.color}">${esc(st.text)}</b></button>`).join(''); continue; }
+    if (kind === 'L') { html += libItems().filter((x) => (x.kind || 'signature') === k).slice(0, 3).map((x) => `<button class="tool libchip" data-lib="${x.id}" data-tip="Place this ${k}" aria-label="Place saved ${k}"><img src="${x.src}" alt=""></button>`).join(''); continue; }
+    if (kind === 't') { const tip = TOOL_TIPS[k] || ({ eraser: 'Eraser: rub out ink strokes', lasso: 'Lasso: loop around strokes to select them', measure: 'Measure distance, to scale', area: 'Measure area, to scale', cloud: 'Revision cloud' })[k] || (TOOLS.find((x) => x[0] === k) || Object.values(GROUPS).flat().find((x) => x[0] === k) || [k, TOOL_SHORT[k]])[1]; const key = TOOL_KEY[k]; html += `<button class="tool${['pen', 'rect', 'ellipse', 'line', 'arrow', 'cloud', 'tick', 'cross'].includes(k) && ck === 'comment' ? ' shp' : ''}${ck === 'tools' && (k === 'measure' || k === 'area') ? ' minor' : ''}" data-tool="${k}" aria-pressed="${k === S.tool}" aria-label="${TOOL_SHORT[k]}" data-tip="${tip.replace(/\s*\([A-Z]\)$/, '')}${key ? ' (' + key + ')' : ''}">${icon(TOOL_ICON[k])}<span class="tl">${TOOL_SHORT[k]}</span></button>`; }
     else if (kind === 'p') { const d = penDef(k); html += `<button class="tool" data-pen="${k}" aria-pressed="${S.tool === 'pen' && INK.pen === k}" aria-label="${d[1]}" data-tip="${d[1]}: ${d[2]}">${icon('pen_' + k)}<span class="tl">${{ ballpoint: 'Ballpoint', fountain: 'Fountain', gel: 'Fineliner', pencil: 'Pencil', marker: 'Marker', brush: 'Brush', calligraphy: 'Calligraphy', highlighter: 'Highlighter' }[k]}</span></button>`; }
     else if (kind === 'f') { const d = FIELD_KINDS.find((x) => x[0] === k); html += `<button class="tool" data-fkind="${k}" aria-pressed="${S.tool === 'field' && S.fieldKind === k}" aria-label="${d[1]}" data-tip="${d[1]} field: ${d[3]}">${icon(d[2])}<span class="tl">${d[1]}</span></button>`; }
     else if (kind === 'g' && k === 'shapes') html += `<button class="tool grp shapesbtn" data-group="shapes" aria-haspopup="dialog" aria-pressed="${SHAPE_TOOLS.has(S.tool)}" aria-label="Shapes" data-tip="Insert shapes: lines, arrows, stars, callouts, flowchart and more">${icon('shapes')}<span class="tl">Shapes</span>${CHEV}</button>`;
     else if (kind === 'g') html += `<button class="tool grp" data-group="sign" aria-haspopup="menu" aria-label="Stamps" data-tip="Stamps, signatures and images">${icon('stamp')}<span class="tl">Stamps</span>${CHEV}</button>`;
-    else { const a = RIB_ACT[k]; if (a) html += `<button class="tool act${a[4] ? ' minor' : ''}${k === 'design' ? ' prim' : ''}" data-act="${k}" aria-label="${a[0]}" data-tip="${a[2]}">${icon(a[1])}<span class="tl">${a[0]}</span></button>`; }
+    else { const a = RIB_ACT[k]; if (a) html += `<button class="tool act${a[4] ? ' minor' : ''}${['design', 'sigs', 'stamps', 'organise', 'forms'].includes(k) && ({ design: 'design', sigs: 'sign', stamps: 'stamp', organise: 'pages', forms: 'fill' })[k] === ck ? ' prim' : ''}" data-act="${k}" aria-label="${a[0]}" data-tip="${a[2]}">${icon(a[1])}<span class="tl">${a[0]}</span></button>`; }
   }
   $('#tools').innerHTML = html;
-  $$('#cats button.cat').forEach((b) => b.setAttribute('aria-selected', b.dataset.cat === S.cat));
-  $('#tools').dataset.cat = S.cat; $('#tools').hidden = !S.pages.length && S.cat !== 'design';
+  buildCats();
+  $('#tools').dataset.cat = S.cat; $('#tools').hidden = !S.pages.length;
   try { markSplitBtn(); markViewBtns(); $$('#tools [data-act="night"]').forEach((x) => x.setAttribute('aria-pressed', lsGet('pdfmate.night', 'off') !== 'off')); } catch (e) {}
 }
 function selMark(kind) { const s0 = selectionInPages(); if (!s0 || !String(s0.sel).trim()) { toast('Select some text on the page first (Select tool, drag over words), then tap this again'); return; } markSelection(kind); }
 function setCat(k) {
   if (!CATS.some((c) => c[0] === k)) return;
-  const prev = S.cat, t = $('#tools'); const anim = prev !== k && !RMOT.matches && !t.hidden && t.offsetWidth > 0;
-  let ghost = null, w0 = 0;
-  if (anim) {
-    t.getAnimations({ subtree: true }).forEach((a) => a.finish()); $$('.tools-ghost').forEach((g) => g.remove());
-    w0 = t.offsetWidth; ghost = t.cloneNode(true); ghost.removeAttribute('id'); ghost.classList.add('tools-ghost'); ghost.setAttribute('aria-hidden', 'true'); ghost.inert = true; ghost.scrollLeft = t.scrollLeft;
-    Object.assign(ghost.style, { position: 'absolute', left: t.offsetLeft + 'px', top: t.offsetTop + 'px', width: w0 + 'px', height: t.offsetHeight + 'px', margin: 0 });
+  const t = $('#tools'); const ix = (c) => CATS.findIndex((x) => x[0] === c); const prev = S.cat; const dir = ix(k) >= ix(prev) ? 1 : -1;
+  const ind0 = $('#cats .cat-ind'); const from = ind0 && ind0.dataset.on ? ind0.getBoundingClientRect() : null;
+  S.cat = k; lsSet('pdfmate.cat', k); buildTools(); catInd(false);
+  if (prev !== k && !RMOT.matches && innerWidth >= 600) {
+    // The marker slides from the old group to the new one, and the tools arrive from the same side.
+    const ind = $('#cats .cat-ind'); const to = ind.getBoundingClientRect(); if (from && from.width) ind.animate([{ transform: `translate(${ind.dataset.x - (to.left - from.left)}px, ${ind.dataset.y}px)` }, { transform: `translate(${ind.dataset.x}px, ${ind.dataset.y}px)` }], { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
+    t.animate([{ opacity: 0, transform: `translateX(${dir * 24}px)` }, { opacity: 1, transform: 'none' }], { duration: 280, easing: 'cubic-bezier(.32,.72,0,1)' });
   }
-  S.cat = k; lsSet('pdfmate.cat', k); buildTools(); catInd(true);
-  if (anim) {
-    const ix = (c) => CATS.findIndex((x) => x[0] === c); const dir = ix(k) > ix(prev) ? 1 : -1;
-    t.after(ghost); const sl = ghost.scrollLeft; ghost.scrollLeft = sl;
-    ghost.animate([{ opacity: 1, transform: 'none', filter: 'blur(0)' }, { opacity: 0, transform: `translateX(${-dir * 22}px)`, filter: 'blur(2px)' }], { duration: 180, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' }).onfinish = () => ghost.remove();
-    [...t.children].forEach((el, i) => el.animate([{ opacity: 0, transform: `translateX(${dir * 18}px) scale(.92)` }, { opacity: 1, transform: 'none' }], { duration: 340, delay: 50 + Math.min(i, 16) * 17, easing: 'cubic-bezier(.22,1.2,.36,1)', fill: 'backwards' }));
-    const w1 = t.offsetWidth; if (Math.abs(w1 - w0) > 2 && getComputedStyle(t).position !== 'fixed') t.animate([{ width: w0 + 'px' }, { width: w1 + 'px' }], { duration: 360, easing: 'cubic-bezier(.25,1,.35,1)' });
-  } const here = $(`#tools [data-tool="${S.tool}"]`); setTool(!here && $('#tools [data-tool="select"]') ? 'select' : S.tool, true); }
+  const here = $(`#tools [data-tool="${S.tool}"]`); setTool(!here && $('#tools [data-tool="select"]') ? 'select' : S.tool, true);
+}
 function setTool(t, keepCat) {
   if (S.poly && t !== 'area') finishPoly();
   if (t !== 'image') S.pendingImg = null;
@@ -3874,6 +3933,7 @@ function setTool(t, keepCat) {
   if (S.tool === 'objedit' && t !== 'objedit') { const op = OSEL && pageById(OSEL.pageId), hp = OHOV && pageById(OHOV.pageId); OSEL = null; OHOV = null; S.tool = t; if (op) drawOverlay(op); if (hp && hp !== op) drawOverlay(hp); }
   if (t === 'objedit') { for (const el of $$('.page', pagesEl)) { if (!el._vis) continue; const pp = pageById(el.dataset.id); if (pp && pp.kind === 'pdf') { const d = S.docs.get(pp.docId); if (d && !d.encrypted) pageObjs(d, pp.index); } } }
   if (!keepCat && !$(`#tools [data-tool="${t}"]`) && !(t === 'image' || t === 'stamp')) { const c = CATS.find((x) => x[3].includes(SHAPE_TOOLS.has(t) ? 'g:shapes' : 't:' + t)); if (c && c[0] !== S.cat) { S.cat = c[0]; lsSet('pdfmate.cat', S.cat); buildTools(); } }
+  if (t !== 'select' && t !== 'hand' && innerWidth >= 600 && document.body.classList.contains('tools-off')) toolsOff(false);
   S.tool = t; viewer.classList.toggle('drawing', DRAW_TOOLS.has(t)); viewer.dataset.tool = t;
   $$('#tools .tool').forEach((b) => { if (!b.dataset.tool && !b.dataset.group) return; b.setAttribute('aria-pressed', b.dataset.tool ? b.dataset.tool === t : (b.dataset.group === 'sign' ? (t === 'image' || t === 'stamp') : b.dataset.group === 'shapes' ? SHAPE_TOOLS.has(t) : toolGroup(t) === b.dataset.group)); });
   if (t !== 'select' && S.sel && !S.editing) select(null);
@@ -3882,29 +3942,42 @@ function setTool(t, keepCat) {
   try { buildToolsPressed(); } catch (e) {}
   hideBubble(); refreshFormatBar();
 }
-function signMenu(anchor) {
-  const today = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
-  openMenu(anchor, [
-    { label: 'Signatures and saved stamps…', icon: 'sign', run: openLibrary },
-    { label: 'Insert image from file…', icon: 'photo', run: () => $('#fileInsertImg').click() },
-    '-', { h: 'Stamps' },
-    ...STAMPS.map(([t, c]) => ({ label: t, icon: 'stamp', swatch: c, run: () => pickStamp({ text: t, color: c }) })),
-    { label: `RECEIVED ${today}`, icon: 'stamp', swatch: '#0040dd', run: () => pickStamp({ text: `RECEIVED ${today}`, color: '#0040dd' }) },
-    { label: `Date: ${today}`, icon: 'text', run: () => pickStamp({ text: today, color: '#000000', plain: true }) }
-  ]);
+const todayTxt = () => new Date().toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }).toUpperCase();
+const allStamps = () => [...STAMPS.map(([text, color]) => ({ text, color })), { text: `RECEIVED ${todayTxt()}`, color: '#0040dd' }, { text: todayTxt(), color: '#000000', plain: true }];
+// Recently used first, then the usual order. Dated stamps are remembered by kind, so the date is always today's.
+function recentStamps() {
+  const rec = lsGet('pdfmate.stampsRecent', []); const all = allStamps(); const key = (x) => (x.plain ? '@date' : /^RECEIVED \d/.test(x.text) ? '@received' : x.text);
+  return all.map((x, i) => [x, rec.includes(key(x)) ? rec.indexOf(key(x)) : 100 + i]).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
 }
-function pickStamp(st) { S.pendingStamp = st; setTool('stamp'); S.pendingStamp = st; toast('Tap the page where the stamp goes'); refreshFormatBar(); }
+function noteStamp(st) { const k = st.plain ? '@date' : /^RECEIVED \d/.test(st.text) ? '@received' : st.text; lsSet('pdfmate.stampsRecent', [k, ...lsGet('pdfmate.stampsRecent', []).filter((x) => x !== k)].slice(0, 8)); }
+function openStamps() {
+  const list = recentStamps(); const own = libItems().filter((x) => x.kind === 'stamp');
+  const sh = sheet(`<h2>Stamps</h2><p class="sub">Tap a stamp, then tap the page where it goes.</p>
+    ${own.length ? `<div class="flabel" style="margin:0 0 8px">Your stamps</div><div class="lib" style="margin-bottom:24px">${own.map((it) => libCard(it)).join('')}</div><div class="flabel" style="margin:0 0 8px">Ready-made</div>` : ''}
+    <div class="stgrid">${list.map((st, i) => `<button class="stcard${st.plain ? ' plain' : ''}" data-st="${i}" aria-label="${st.plain ? 'Date ' : ''}${esc(st.text)}"><b style="--c:${st.color}">${esc(st.text)}</b></button>`).join('')}</div>
+    <div class="acts"><button class="btn" data-imp>${icon('photo')} Import stamp</button><button class="btn" data-x>Close</button></div>`, { wide: true });
+  sh.querySelector('[data-x]').onclick = closeSheet; sh.querySelector('[data-imp]').onclick = () => $('#fileStamp').click();
+  sh.addEventListener('click', (e) => {
+    const del = e.target.closest('[data-del]'); if (del) { e.stopPropagation(); removeLib(del.dataset.del, openStamps); return; }
+    const c = e.target.closest('[data-st]'); if (c) { closeSheet(); pickStamp(list[+c.dataset.st]); return; } const it = e.target.closest('.libitem'); if (it) pickLib(it.dataset.id);
+  });
+}
+function pickStamp(st) { noteStamp(st); S.pendingStamp = st; setTool('stamp'); S.pendingStamp = st; if (S.cat === 'stamp') buildTools(); toast('Tap the page where the stamp goes'); refreshFormatBar(); }
 $('#tools').addEventListener('pointerdown', (e) => { if (e.target.closest('[data-act="hlt"],[data-act="ul"],[data-act="stk"]')) e.preventDefault(); });
-$('#cats').addEventListener('click', (e) => { const b = e.target.closest('.cat'); if (b) setCat(b.dataset.cat); });
+$('#cats').addEventListener('click', (e) => { const b = e.target.closest('button.cat'); if (!b) return; if (b.classList.contains('cat-more')) moreCats(b); else pickCat(b.dataset.cat); });
+$('#cats').addEventListener('keydown', (e) => { if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return; const l = $$('#cats button.cat'); const i = l.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); l[(i + (e.key === 'ArrowRight' ? 1 : -1) + l.length) % l.length].focus(); });
+$('#dock').addEventListener('click', (e) => { const b = e.target.closest('[data-dock]'); if (!b) return; closeEditor(false); pickCat(b.dataset.dock); });
+$('#toolScrim').addEventListener('click', () => toolSheet(false));
 $('#tools').addEventListener('click', (e) => {
-  const b = e.target.closest('.tool'); if (!b) return;
+  const b = e.target.closest('.tool'); if (!b) return; if (innerWidth < 600) toolSheet(false);
   if (b.dataset.fkind) { if (!S.pages.length) { toast('Open a PDF first, or create a new blank one'); return; } closeEditor(false); S.fieldKind = b.dataset.fkind; lsSet('pdfmate.fieldKind', S.fieldKind); setTool('field', true); buildToolsPressed(); return; }
-  if (b.dataset.pen) { if (!S.pages.length) { toast('Open a PDF first'); return; } closeEditor(false); INK.pen = b.dataset.pen; saveInk(); setTool('pen', true); buildToolsPressed(); return; }
-  if (b.dataset.catsw) { openMenu(b, CATS.map(([k, label, ic]) => ({ label, icon: k === S.cat ? 'check' : ic, run: () => setCat(k) }))); return; }
-  if (b.dataset.act) { const a = RIB_ACT[b.dataset.act]; const free = ['sidebar', 'theme', 'keys', 'templates', 'addphoto', 'scan', 'night', 'sview', 'newpdf'].includes(b.dataset.act) || /^ds|^design$/.test(b.dataset.act); if (!S.pages.length && !free) { toast('Open a PDF first'); return; } closeEditor(false); a[3](); return; }
-  if (!S.pages.length) { toast('Open a PDF first'); return; }
+  if (b.dataset.pen) { if (!S.pages.length) { toast('Open a PDF first, then pick this tool'); return; } closeEditor(false); INK.pen = b.dataset.pen; saveInk(); setTool('pen', true); buildToolsPressed(); return; }
+  toolSheet(false);
+  if (b.dataset.stamp) { const st = allStamps().find((x) => x.text === b.dataset.stamp) || { text: b.dataset.stamp, color: '#0040dd' }; closeEditor(false); pickStamp(st); return; }
+  if (b.dataset.lib) { closeEditor(false); pickLib(b.dataset.lib); return; }
+  if (b.dataset.act) { const a = RIB_ACT[b.dataset.act]; const free = ['sidebar', 'theme', 'keys', 'templates', 'addphoto', 'scan', 'night', 'sview', 'newpdf'].includes(b.dataset.act) || /^ds|^design$/.test(b.dataset.act); if (!S.pages.length && !free) { toast('Open a PDF first, then pick this tool'); return; } closeEditor(false); a[3](); return; }
+  if (!S.pages.length) { toast('Open a PDF first, then pick this tool'); return; }
   closeEditor(false);
-  if (b.dataset.group === 'sign') { signMenu(b); return; }
   if (b.dataset.group === 'shapes') { openShapes(b, pickShape); return; }
   if (b.dataset.group) { const g = b.dataset.group; openMenu(b, GROUPS[g].map(([t, label, ic, k]) => ({ label, icon: ic, kbd: k, run: () => setTool(t) }))); return; }
   setTool(b.dataset.tool);
@@ -3922,7 +3995,31 @@ function fmtBarHtml() {
   const c = fmtCur(); const B = (k, l, t) => `<button class="tbtn fbt" data-ftg="${k}" aria-pressed="${!!c[k]}" title="${t}" aria-label="${t}">${l}</button>`;
   return `<div class="fb-grp">${B('bold', '<b>B</b>', 'Bold')}${B('italic', '<i>I</i>', 'Italic')}${B('underline', '<u>U</u>', 'Underline')}${B('strike', '<s>S</s>', 'Strikethrough')}</div><select class="fb-font" id="fbFont" aria-label="Font">${FONT_NAMES.map(([k, n]) => `<option value="${k}" ${c.font === k ? 'selected' : ''}>${n.split(' / ')[0]}</option>`).join('')}</select>`;
 }
-function refreshFormatBar() {
+// The options panel: beside the page on computers, a pull-up sheet on phones. It exists only while there is something to set.
+let inspKey = '';
+function refreshFormatBar() { fillFormatBar(); syncInspector(); }
+function syncInspector() {
+  const ins = $('#inspector'), fb = $('#formatBar'), pn = $('#fmtPanel'); const on = !fb.hidden || !!(pn && !pn.hidden); const was = ins.classList.contains('on');
+  if (on && !fb.querySelector('[data-act="done"],[data-oa="done"]') && innerWidth < 600) fb.insertAdjacentHTML('beforeend', '<button class="tbtn" data-act="done">Done</button>');
+  ins.classList.toggle('on', on); document.body.classList.toggle('insp-on', on);
+  const key = on ? S.tool + (S.sel ? 's' : '') : ''; if (on && innerWidth < 600 && (!was || key !== inspKey)) { inspSnap(false); requestAnimationFrame(keepSelVisible); }
+  inspKey = key; if (!on) ins.style.removeProperty('--insp-y');
+}
+const inspPeek = () => 168;
+function inspSnap(open) { const ins = $('#inspector'); ins.classList.add('snap'); ins.dataset.open = open ? '1' : ''; ins.style.setProperty('--insp-y', (open ? 0 : Math.max(0, ins.offsetHeight - inspPeek())) + 'px'); }
+function keepSelVisible() {
+  if (!S.sel || innerWidth >= 600) return; const n = pagesEl.querySelector('.selbox'); if (!n) return; const r = n.getBoundingClientRect(); const lim = innerHeight - inspPeek() - 24 - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--kb')) || 0);
+  if (r.bottom > lim) viewer.scrollBy({ top: r.bottom - lim, behavior: 'smooth' });
+}
+{
+  const ins = $('#inspector'), g = $('#inspGrab'); let y0 = 0, base = 0, on = false, dy = 0;
+  g.addEventListener('pointerdown', (e) => { on = true; dy = 0; y0 = e.clientY; base = parseFloat(ins.style.getPropertyValue('--insp-y')) || 0; ins.classList.remove('snap'); g.setPointerCapture(e.pointerId); });
+  g.addEventListener('pointermove', (e) => { if (!on) return; dy = e.clientY - y0; ins.style.setProperty('--insp-y', Math.max(0, base + dy) + 'px'); });
+  const up = () => { if (!on) return; on = false; if (Math.abs(dy) < 6) { inspSnap(!ins.dataset.open); return; } if (!ins.dataset.open && dy > 60) { ins.classList.add('snap'); const b = $('#formatBar [data-act="done"],#formatBar [data-oa="done"]'); if (b) b.click(); return; } inspSnap(dy < 0); };
+  g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
+  g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); inspSnap(!ins.dataset.open); } });
+}
+function fillFormatBar() {
   const fb = $('#formatBar');
   const allPen = (() => { if (!S.sel) return false; const pp = pageById(S.sel.pageId); const ids = new Set(selIds()); return !!pp && pp.annots.filter((z) => ids.has(z.id)).every((z) => z.t === 'pen'); })();
   if (S.sel && selIds().length > 1 && S.pages.length && !allPen) {
@@ -4010,7 +4107,7 @@ $('#formatBar').addEventListener('click', (e) => {
   } else if (act) {
     const k = act.dataset.act;
     if (k === 'del') deleteSelected(); else if (k === 'dup') duplicateSelected(); else if (k === 'edit' && s) openEditor(s.p, s.a);
-    else if (k === 'done') { closeEditor(false); setTool('select'); }
+    else if (k === 'done') { closeEditor(false); if (S.sel) select(null); setTool('select'); }
     else if (k === 'ftry') tryForm();
     else if (k === 'fdown' && s) { const c2 = JSON.parse(JSON.stringify(s.a)); c2.id = uid('a'); c2.y -= s.a.h + Math.max(6, s.a.h * 0.6); if (c2.kind === 'radio') { const n = allFieldAnns().filter(([, z]) => z.kind === 'radio' && z.name === c2.name).length; c2.val = 'Option ' + (n + 1); } else c2.name = nextFieldName(c2.kind); s.p.annots.push(c2); drawOverlay(s.p); commit(); select(s.p.id, c2.id); refreshFormatBar(); }
     else if (k === 'allpages') openCopyToPages();
@@ -4130,10 +4227,10 @@ function refreshFmtPanel() {
   let pn = $('#fmtPanel');
   const stg = $('.stage'); if (stg) stg.classList.toggle('fp-open', !!fmtPanelWanted());
   if (!fmtPanelWanted()) { if (pn) pn.hidden = true; return; }
-  if (!pn) { pn = document.createElement('div'); pn.id = 'fmtPanel'; pn.className = 'fmtpanel'; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'Format text'); ($('.stage') || document.body).appendChild(pn); bindFmtPanel(pn); }
+  if (!pn) { pn = document.createElement('div'); pn.id = 'fmtPanel'; pn.className = 'fmtpanel'; pn.setAttribute('role', 'dialog'); pn.setAttribute('aria-label', 'Format text'); $('#inspScroll').appendChild(pn); bindFmtPanel(pn); }
   const ob = pn.querySelector('.fp-body'); const sc = ob ? ob.scrollTop : 0; pn.innerHTML = fmtPanelHtml(); pn.hidden = false; pn.querySelector('.fp-body').scrollTop = sc;
 }
-function openFmtPanel(on = !S.fmtOpen) { S.fmtOpen = on; refreshFmtPanel(); refreshFormatBar(); }
+function openFmtPanel(on = !S.fmtOpen) { S.fmtOpen = on; refreshFmtPanel(); refreshFormatBar(); if (on && innerWidth < 600) inspSnap(true); }
 function bindFmtPanel(pn) {
   pn.addEventListener('pointerdown', (e) => { if (S.editing && e.target.closest('button')) e.preventDefault(); });
   pn.addEventListener('click', (e) => {
@@ -4181,19 +4278,24 @@ function fmtSize(v) { const s = fmtTarget(); if (!s) { S.style.size = v; saveSty
 /* ---------- Signatures and stamps ---------- */
 function libItems() { return lsGet('pdfmate.lib', []); }
 function ensureLibImg(it) { if (!S.imgs.has(it.id)) loadImageEl(it.src).then((el) => { const o = S.imgs.get(it.id); if (o) o.el = el; }); if (!S.imgs.has(it.id)) S.imgs.set(it.id, { src: it.src, w: it.w, h: it.h, el: null }); return it.id; }
+const libCard = (it) => `<div class="libitem" role="button" tabindex="0" data-id="${it.id}" aria-label="Place ${esc(it.kind || 'item')}"><img src="${it.src}" alt=""><button class="del" data-del="${it.id}" aria-label="Delete this ${esc(it.kind || 'item')}">${icon('close')}</button></div>`;
+function removeLib(id, again) {
+  const before = libItems(); lsSet('pdfmate.lib', before.filter((x) => x.id !== id)); buildTools(); again();
+  toast('Deleted', { action: ['Undo', () => { lsSet('pdfmate.lib', before); buildTools(); again(); }] });
+}
 function openLibrary() {
   const items = libItems();
-  const sh = sheet(`<h2>Signatures and stamps</h2><p class="sub">Choose one to place on the page. They are saved on this device only.</p>
-    ${items.length ? `<div class="lib">${items.map((it) => `<div class="libitem" role="button" tabindex="0" data-id="${it.id}" aria-label="Place ${esc(it.kind || 'item')}"><img src="${it.src}" alt=""><button class="del" data-del="${it.id}" aria-label="Delete">${icon('close')}</button></div>`).join('')}</div>` : '<div class="empty-lib">Nothing saved yet. Draw your signature or import a ship\'s stamp.</div>'}
-    <div class="acts" style="justify-content:space-between"><button class="btn" data-x>Close</button><span style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" data-stamp>${icon('stamp')} Import stamp</button><button class="btn primary" data-new>${icon('sign')} New signature</button></span></div>`, { wide: true });
+  const sh = sheet(`<h2>Signatures</h2><p class="sub">${items.length ? 'Tap one, then tap the page. You can move and resize it after.' : 'Draw your signature once and reuse it on every document. It is kept on this device only.'}</p>
+    <div class="lib"><button class="libitem add" data-new>${icon('sign')}Draw signature</button><button class="libitem add" data-stamp>${icon('photo')}Import from image</button>${items.map(libCard).join('')}</div>
+    <div class="acts"><button class="btn" data-x>Close</button></div>`, { wide: true });
   sh.querySelector('[data-x]').onclick = closeSheet;
   sh.querySelector('[data-new]').onclick = openSigPad;
   sh.querySelector('[data-stamp]').onclick = () => $('#fileStamp').click();
   sh.addEventListener('click', (e) => {
-    const d = e.target.closest('[data-del]'); if (d) { e.stopPropagation(); lsSet('pdfmate.lib', libItems().filter((x) => x.id !== d.dataset.del)); openLibrary(); return; }
-    const it = e.target.closest('.libitem'); if (it) pickLib(it.dataset.id);
+    const d = e.target.closest('[data-del]'); if (d) { e.stopPropagation(); removeLib(d.dataset.del, openLibrary); return; }
+    const it = e.target.closest('.libitem[data-id]'); if (it) pickLib(it.dataset.id);
   });
-  sh.addEventListener('keydown', (e) => { const it = e.target.closest('.libitem'); if (it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickLib(it.dataset.id); } });
+  sh.addEventListener('keydown', (e) => { const it = e.target.closest('.libitem[data-id]'); if (it && e.target === it && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pickLib(it.dataset.id); } });
 }
 function pickLib(id) { const it = libItems().find((x) => x.id === id); if (!it) return; closeSheet(); S.pendingImg = it; ensureLibImg(it); setTool('image'); toast('Tap the page where it should go'); }
 function trimCanvas(c) {
@@ -4205,7 +4307,7 @@ function trimCanvas(c) {
 }
 function addToLib(c, kind) {
   const it = { id: uid('s'), kind, src: c.toDataURL('image/png'), w: c.width, h: c.height };
-  const list = libItems(); list.unshift(it);
+  const list = libItems(); list.unshift(it); setTimeout(buildTools, 0);
   if (!lsSet('pdfmate.lib', list.slice(0, 24))) { toast('Storage is full. Delete an old signature or stamp first.', { err: true }); return null; }
   return it;
 }
@@ -4214,7 +4316,7 @@ function openSigPad() {
   const sh = sheet(`<h2>New signature</h2><p class="sub">Sign with your finger, stylus or mouse.</p>
     <div class="seg tabs2" role="group" aria-label="Ink"><button aria-pressed="true" data-ink="#0b1a3a">Dark blue</button><button aria-pressed="false" data-ink="#000000">Black</button><button aria-pressed="false" data-ink="#0040dd">Blue</button></div>
     <div class="sigpad"><span class="ph">Sign here</span><span class="x">×</span><span class="line"></span><canvas></canvas></div>
-    <div class="acts" style="justify-content:space-between"><button class="btn" data-clear>Clear</button><span style="display:flex;gap:10px"><button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save and place</button></span></div>`, { wide: true });
+    <div class="acts"><button class="btn" data-clear style="margin-right:auto">Clear</button><button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save and place</button></div>`, { wide: true });
   const cv = sh.querySelector('canvas'); const pad = sh.querySelector('.sigpad'); const ph = sh.querySelector('.ph');
   const size = () => { const r = pad.getBoundingClientRect(); const d = Math.min(devicePixelRatio || 1, 3); cv.width = Math.round(r.width * d * 1.5); cv.height = Math.round(r.height * d * 1.5); };
   requestAnimationFrame(size);
@@ -4244,7 +4346,8 @@ $('#fileStamp').addEventListener('change', async (e) => {
     const k = Math.min(1, 900 / Math.max(im.naturalWidth, im.naturalHeight)); const c = document.createElement('canvas'); c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
     const orig = c.getContext('2d').getImageData(0, 0, c.width, c.height);
-    const sh = sheet(`<h2>Import stamp</h2><p class="sub">Use a clear photo or scan of the stamp on white paper.</p>
+    const sh = sheet(`<h2>Import a stamp or signature</h2><p class="sub">Use a clear photo or scan on white paper.</p>
+      <div class="seg tabs2" role="group" aria-label="Kind"><button data-kind="stamp" aria-pressed="${S.cat !== 'sign'}">Stamp</button><button data-kind="signature" aria-pressed="${S.cat === 'sign'}">Signature</button></div>
       <div style="background:repeating-conic-gradient(#e5e5ea 0 25%,#fff 0 50%) 0 0/16px 16px;border-radius:12px;padding:12px;display:flex;justify-content:center;margin-bottom:10px"><canvas id="stPrev" style="max-width:100%;max-height:220px"></canvas></div>
       <label class="chkrow"><input type="checkbox" id="stWhite" checked> Remove white background</label>
       <div class="acts"><button class="btn" data-x>Cancel</button><button class="btn primary" data-save>Save and place</button></div>`, { wide: true });
@@ -4256,7 +4359,8 @@ $('#fileStamp').addEventListener('change', async (e) => {
     };
     paint(); sh.querySelector('#stWhite').onchange = paint;
     sh.querySelector('[data-x]').onclick = closeSheet;
-    sh.querySelector('[data-save]').onclick = () => { const t = trimCanvas(pv) || pv; const it = addToLib(t, 'stamp'); if (it) pickLib(it.id); };
+    sh.querySelector('[data-save]').onclick = () => { const t = trimCanvas(pv) || pv; const it = addToLib(t, sh.querySelector('[data-kind][aria-pressed="true"]').dataset.kind); if (it) pickLib(it.id); };
+    sh.querySelectorAll('[data-kind]').forEach((b) => b.onclick = () => sh.querySelectorAll('[data-kind]').forEach((z) => z.setAttribute('aria-pressed', z === b)));
   } catch (err) { toast('Could not read that image', { err: true }); }
 });
 
@@ -4271,8 +4375,8 @@ function pageAction(k) {
     S.sel = null; renderAll(); commit(); scrollToPage(S.pages.indexOf(tps[0]), false);
   } else if (k === 'del') {
     const n = tps.length;
-    const go = () => { const ids = new Set(tps.map((p) => p.id)); S.pages = S.pages.filter((p) => !ids.has(p.id)); S.selPages.clear(); S.current = Math.min(S.current, Math.max(0, S.pages.length - 1)); renderAll(); commit(); toast(`Deleted ${n} page${n > 1 ? 's' : ''}. Undo is available.`); };
-    if (n >= S.pages.length) { confirmSheet('Delete every page?', 'This leaves an empty document.', 'Delete all', go); } else go();
+    const go = () => { const ids = new Set(tps.map((p) => p.id)); S.pages = S.pages.filter((p) => !ids.has(p.id)); S.selPages.clear(); S.current = Math.min(S.current, Math.max(0, S.pages.length - 1)); renderAll(); commit(); toast(`Deleted ${n} page${n > 1 ? 's' : ''}`, { action: ['Undo', undo] }); };
+    go();
   } else if (k === 'up' || k === 'down') {
     const ids = new Set(tps.map((p) => p.id)); const arr = S.pages.slice();
     if (k === 'up') { for (let i = 1; i < arr.length; i++) if (ids.has(arr[i].id) && !ids.has(arr[i - 1].id)) [arr[i - 1], arr[i]] = [arr[i], arr[i - 1]]; }
@@ -4302,7 +4406,7 @@ sbList.addEventListener('click', (e) => {
   const b = e.target.closest('.thumb'); if (!b) return; const i = $$('.thumb', sbList).indexOf(b);
   if (S.selecting || e.metaKey || e.ctrlKey) { S.selPages.has(b.dataset.id) ? S.selPages.delete(b.dataset.id) : S.selPages.add(b.dataset.id); }
   else if (e.shiftKey) { const [a, z] = [Math.min(lastThumbIdx, i), Math.max(lastThumbIdx, i)]; for (let k = a; k <= z; k++) S.selPages.add(S.pages[k].id); }
-  else { S.selPages.clear(); S.current = i; scrollToPage(i); if (innerWidth <= 760) setSidebar(false); }
+  else { S.selPages.clear(); S.current = i; scrollToPage(i); if (innerWidth < 1024) setSidebar(false); }
   lastThumbIdx = i; markThumbs(); updateChrome();
 });
 let dragThumb = null;
@@ -4576,7 +4680,7 @@ async function nbOpenItem(id) {
   if (S.pages.length) newTab();
   const t = WS.list[WS.active]; t.libId = id;
   S.pages = pages; S.meta = pk.meta || null; $('#docName').value = it.name; resetHistory(); setDirty(false);
-  renderAll(); if (innerWidth > 760) setSidebar(true); renderTabs(); updateChrome(); scheduleSave();
+  renderAll(); if (innerWidth >= 1024) setSidebar(true); renderTabs(); updateChrome(); scheduleSave();
   it.opened = Date.now(); nbTx('items', 'readwrite', (s) => s.put(it));
 }
 async function nbImportOne(f, folder) {
@@ -4939,7 +5043,7 @@ function sigCard(r) {
     <dl class="sgd"><dt>Signed by</dt><dd>${esc(r.name || r.signer || 'Unknown')}${r.email ? ` (${esc(r.email)})` : ''}</dd>${r.org ? `<dt>Organisation</dt><dd>${esc(r.org)}</dd>` : ''}<dt>Signed on</dt><dd>${esc(fmtWhen(r.when) || 'Unknown')}</dd>${r.reason ? `<dt>Reason</dt><dd>${esc(r.reason)}</dd>` : ''}${r.location ? `<dt>Location</dt><dd>${esc(r.location)}</dd>` : ''}${r.notAfter ? `<dt>ID valid until</dt><dd>${esc(new Date(r.notAfter).toLocaleDateString())}${r.expiredAtSigning ? ' (expired when signed)' : ''}</dd>` : ''}</dl><p class="sub" style="margin:8px 0 0">${who}</p></div>`;
 }
 async function openSigCheck() {
-  if (!S.pages.length) return toast('Open a PDF first');
+  if (!S.pages.length) return toast('Open a PDF first, then pick this tool');
   const t = toast('Checking signatures', { spin: true, sticky: true });
   for (const d of S.docs.values()) if (!d.sigs) await checkSigs(d, true);
   t.remove();
@@ -5002,7 +5106,7 @@ function importIdSheet(after) {
   inp.click();
 }
 async function openDigitalSign(pick) {
-  if (!S.pages.length) return toast('Open a PDF first');
+  if (!S.pages.length) return toast('Open a PDF first, then pick this tool');
   closeEditor(false);
   const M = await sgMod(); const ids = await M.listIds();
   if (!ids.length) return openDigitalIds((id) => openDigitalSign(id));
@@ -5065,7 +5169,7 @@ async function buildPdf(list, onProgress, opts = {}) {
     return await xfaBytes(d);
   }
   const out = await PL.PDFDocument.create();
-  out.setProducer('Meridian PDF Mate by Tango Juliet Dev'); out.setCreator('Meridian PDF Mate');
+  out.setProducer(APP_BY); out.setCreator(APP_NAME);
   const fontCache = {}; const font = async (k = 'helv', b = 0) => { const i = +b || 0; const key = k + i; if (!fontCache[key]) fontCache[key] = await out.embedFont(PL.StandardFonts[(FONT_KEYS[k] || FONT_KEYS.helv)[i]]); return fontCache[key]; };
   const libs = new Map(); const imgCache = new Map();
   const libFor = async (doc) => {
@@ -5132,7 +5236,7 @@ async function buildPdf(list, onProgress, opts = {}) {
 }
 const PAGE_SIZES = { a4: [595.28, 841.89], letter: [612, 792] };
 async function fitPagesTo(src, [TW0, TH0]) {
-  const out = await PL.PDFDocument.create(); out.setProducer('Meridian PDF Mate by Tango Juliet Dev');
+  const out = await PL.PDFDocument.create(); out.setProducer(APP_BY);
   try { out.setTitle(src.getTitle() || ''); out.setAuthor(src.getAuthor() || ''); } catch (e) {}
   for (const pg of src.getPages()) {
     const cb = pg.getCropBox(); const r = ((pg.getRotation().angle % 360) + 360) % 360; const w = cb.width, h = cb.height;
@@ -5317,11 +5421,12 @@ function openSave() {
   const sh = sheet(`<h2>Save PDF</h2><p class="sub">${S.pages.length} page${S.pages.length > 1 ? 's' : ''}. Markup, signatures and form entries are written into the file.</p>
     <div class="field"><label for="saveName">File name</label><input id="saveName" class="inp" value="${esc(fileName())}" autocomplete="off"></div>
     ${nSel ? `<div class="field"><span class="flabel">Pages</span><div class="seg" role="group"><button aria-pressed="true" data-sc="all">All ${S.pages.length}</button><button aria-pressed="false" data-sc="sel">Selected ${nSel}</button></div></div>` : ''}
+    <details class="opts"><summary><span>Size and drawings</span><small>Original</small>${CHEV}</summary><div>
     <div class="field"><span class="flabel">Page size</span><div class="seg" role="group"><button aria-pressed="true" data-ps="">Original</button><button aria-pressed="false" data-ps="a4">A4</button><button aria-pressed="false" data-ps="letter">Letter</button></div></div>
     <div class="field"><span class="flabel">File size</span><div class="seg" role="group"><button aria-pressed="true" data-cz="0">Original</button><button aria-pressed="false" data-cz="150">Smaller</button><button aria-pressed="false" data-cz="100">Smallest</button></div>
       <small class="sub" id="czNote" style="margin:6px 0 0;display:block">Keeps text selectable and sharp.</small></div>
     <div class="field"><span class="flabel">Drawings</span><div class="seg" role="group"><button aria-pressed="true" data-fh="0">Keep as is</button><button aria-pressed="false" data-fh="1">Flatten heavy pages</button></div>
-      <small class="sub" id="fhNote" style="margin:6px 0 0;display:block">${S.pages.some((p) => pst(p).heavy) ? 'This file has heavy drawing pages. Flattening makes it open fast on any device.' : 'Heavy drawing pages stay as vector graphics.'}</small></div>
+      <small class="sub" id="fhNote" style="margin:6px 0 0;display:block">${S.pages.some((p) => pst(p).heavy) ? 'This file has heavy drawing pages. Flattening makes it open fast on any device.' : 'Heavy drawing pages stay as vector graphics.'}</small></div></div></details>
     ${signedDocs().length ? '<p class="sub" style="color:var(--danger)">This PDF is digitally signed. A saved copy will show the signature as not valid. To keep it valid, share the original file.</p>' : ''}
     ${hasCm ? `<div class="field"><span class="flabel">Comments</span><div class="seg" role="group"><button aria-pressed="${keepC}" data-cm="1">Keep as comments</button><button aria-pressed="${!keepC}" data-cm="0">Flatten</button></div><small class="sub" id="cmNote" style="margin:6px 0 0;display:block"></small><input id="cmAuthor" class="inp" placeholder="Your name, shown as the comment author" value="${esc(lsGet('pdfmate.author', ''))}" autocomplete="name" style="margin-top:8px"></div>` : ''}
     ${hasForm ? `<div class="field"><span class="flabel">Form fields</span><div class="seg" role="group"><button aria-pressed="${keepF}" data-ff="1">Keep fillable</button><button aria-pressed="${!keepF}" data-ff="0">Flatten</button></div><small class="sub" id="ffNote" style="margin:6px 0 0;display:block"></small></div>` : ''}
@@ -5443,7 +5548,7 @@ const pageDims = (pg) => { const cb = pg.getCropBox(); const r = ((pg.getRotatio
 async function layoutPdf(bytes, o) {
   const src = await PL.PDFDocument.load(bytes); const pages = src.getPages(); const n = pages.length;
   if (o.layout === 'normal' && o.paper === 'doc') return bytes;
-  const out = await PL.PDFDocument.create(); out.setProducer('Meridian PDF Mate by Tango Juliet Dev');
+  const out = await PL.PDFDocument.create(); out.setProducer(APP_BY);
   const P = PAPERS[o.paper === 'doc' ? 'a4' : o.paper]; const pw = P[1], ph = P[2];
   if (o.layout === 'normal') {
     for (const pg of pages) { const [dw, dh] = pageDims(pg); const land = dw > dh; const W = land ? ph : pw, H = land ? pw : ph; const m = 0; const sh = out.addPage([W, H]); await placeInCell(out, sh, pg, { x: m, y: m, w: W - 2 * m, h: H - 2 * m }); }
@@ -5476,7 +5581,7 @@ async function finishPrint(bytes, o) {
     const fronts = idx.filter((_, i) => i % 2 === 0), backs = idx.filter((_, i) => i % 2 === 1).reverse();
     idx = o.part === 'fronts' ? fronts : backs;
   }
-  const out = await PL.PDFDocument.create(); out.setProducer('Meridian PDF Mate by Tango Juliet Dev');
+  const out = await PL.PDFDocument.create(); out.setProducer(APP_BY);
   const real = idx.filter((i) => i >= 0); const copied = real.length ? await out.copyPages(src, real) : []; let ci = 0;
   const first = src.getPage(0); const [fw, fh] = pageDims(first); const total = idx.length;
   const font = o.label ? await out.embedFont(PL.StandardFonts.Helvetica) : null;
@@ -5505,25 +5610,27 @@ function openPrint() {
   const cur = Math.min(S.current, S.pages.length - 1) + 1;
   const desk = canIframePrint();
   const opt = (v, l, c) => `<option value="${v}" ${String(v) === String(c) ? 'selected' : ''}>${l}</option>`;
-  const sh = sheet(`<h2>Print</h2><p class="sub">${S.pages.length} page${S.pages.length > 1 ? 's' : ''}. Markup, signatures and form entries print as shown.</p>
+  const LEAF = { long: '<path d="M36 10v38"/><path d="M36 10C28 7 18 7 10 9v37c8-2 18-2 26 2 8-4 18-4 26-2V9c-8-2-18-2-26 1z"/><path d="M52 20c-6-7-14-9-22-7"/><path d="m33.500 9.500-4 3.500 4 3"/>', short: '<path d="M17 11h38" stroke-width="3"/><path d="M19 11v35a2 2 0 0 0 2 2h20l12-12V11"/><path d="M41 48V38a2 2 0 0 1 2-2h10"/><path d="M36 32V19"/><path d="m31 23.5 5-5 5 5"/>' };
+  const bindSvg = (k) => `<svg viewBox="0 0 72 56" aria-hidden="true">${LEAF[k]}</svg>`;
+  const sh = sheet(`<div class="pp-side"><div class="pp-stage"><div class="pp-sheet"><canvas></canvas></div></div><div class="pp-nav"><button class="tbtn" data-pg="-1" aria-label="Previous side">${icon('chevl')}</button><span id="ppLbl" role="status"></span><button class="tbtn" data-pg="1" aria-label="Next side">${icon('chevr')}</button></div></div><div class="pp-opts"><h2>Print</h2><p class="sub">${S.pages.length} page${S.pages.length > 1 ? 's' : ''}. Markup, signatures and form entries print as shown.</p>
     <div class="field"><span class="flabel">Pages</span><div class="seg" role="group" aria-label="Pages"><button data-sc="all">All</button><button data-sc="cur">Current (${cur})</button>${nSel ? `<button data-sc="sel">Selected ${nSel}</button>` : ''}<button data-sc="range">Range</button></div>
       <input id="prRange" class="inp" style="margin-top:8px" placeholder="For example 1-3, 6" inputmode="numeric" autocomplete="off" hidden>
-      <div class="pr-row"><select id="prSub" class="inp" aria-label="Which pages">${opt('all', 'All pages in range', 'all')}${opt('odd', 'Odd pages only', '')}${opt('even', 'Even pages only', '')}</select><label class="chkrow"><input type="checkbox" id="prRev"> Reverse order</label></div></div>
+      <div class="pr-row"><select id="prSub" class="inp" aria-label="Which pages">${opt('all', 'Odd and even', 'all')}${opt('odd', 'Odd pages only', '')}${opt('even', 'Even pages only', '')}</select><label class="chkrow"><input type="checkbox" id="prRev"> Reverse order</label></div></div>
     <div class="field"><span class="flabel">Copies</span><div class="pr-row"><div class="stepper pr-step"><button type="button" data-cp="-1" aria-label="Fewer copies">−</button><input id="prCopies" class="inp" value="1" inputmode="numeric" aria-label="Copies"><button type="button" data-cp="1" aria-label="More copies">+</button></div><label class="chkrow"><input type="checkbox" id="prCollate" ${st.collate ? 'checked' : ''}> Collate (1 2 3, 1 2 3)</label></div></div>
-    <div class="field"><span class="flabel">Layout</span><div class="seg" role="group" aria-label="Layout"><button data-ly="normal">One per sheet</button><button data-ly="nup">Several per sheet</button><button data-ly="booklet">Booklet</button></div>
+    <div class="field"><span class="flabel">Sides</span><div class="seg" role="group" aria-label="Sides"><button data-sd="one">One side</button><button data-sd="two">Both sides</button><button data-sd="manual">By hand</button></div></div>
+    <div class="field" id="prBindF"><span class="flabel">Binding</span><div class="bind" role="group" aria-label="Binding">
+      <button data-bd="long">${bindSvg('long')}<span>Long edge</span><small>Turns like a book</small></button>
+      <button data-bd="short">${bindSvg('short')}<span>Short edge</span><small>Flips up like a calendar</small></button></div></div>
+    <div class="field"><span class="flabel">Pages on each side</span><div class="seg" role="group" aria-label="Pages on each side"><button data-ly="normal">One page</button><button data-ly="nup">Several</button><button data-ly="booklet">Booklet</button></div>
       <div class="pr-row" id="prNupRow"><select id="prNup" class="inp" aria-label="Pages per sheet">${[2, 4, 6, 9, 16].map((k) => opt(k, k + ' pages per sheet', st.nup)).join('')}</select><label class="chkrow"><input type="checkbox" id="prBorders" ${st.borders ? 'checked' : ''}> Page borders</label></div></div>
     <div class="field"><span class="flabel">Paper and scaling</span><select id="prPaper" class="inp" aria-label="Paper">${Object.entries(PAPERS).map(([k, v]) => opt(k, k === 'doc' ? 'Same as document, actual size' : `Fit to ${v[0]}`, st.paper)).join('')}</select></div>
-    <div class="field"><span class="flabel">Sides</span><div class="seg" role="group" aria-label="Sides"><button data-sd="one">One-sided</button><button data-sd="two">Two-sided</button><button data-sd="manual">Manual two-sided</button></div></div>
-    <div class="field" id="prBindF"><span class="flabel">Binding</span><div class="seg" role="group" aria-label="Binding" style="height:auto">
-      <button data-bd="long" style="height:auto;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px">${icon('longedge', 'style="width:26px;height:26px"')}<span>Long edge</span><small style="color:var(--label-3);font-weight:400">Book style</small></button>
-      <button data-bd="short" style="height:auto;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:4px">${icon('shortedge', 'style="width:26px;height:26px"')}<span>Short edge</span><small style="color:var(--label-3);font-weight:400">Flip up, calendar style</small></button></div></div>
     <div class="field"><span class="flabel">Print what</span><select id="prContent" class="inp" aria-label="Print what">${opt('all', 'Document and markup', st.content)}${opt('doc', 'Document only, without markup', st.content)}${opt('mark', 'Markup only, for pre-printed forms', st.content)}</select>
       <label class="chkrow"><input type="checkbox" id="prGray" ${st.gray ? 'checked' : ''}> Black and white (saves colour ink)</label>
       <label class="chkrow"><input type="checkbox" id="prLabel" ${st.label ? 'checked' : ''}> File name, date and time in the bottom margin</label></div>
     <p class="sub" id="prNote" style="margin:4px 0 0"></p>
     <p class="sub pr-sum" id="prSum"></p>
     <div class="progress" hidden><i></i></div>
-    <div class="acts" id="prActs"></div>`);
+    <div class="acts" id="prActs"></div></div>`, { cls: 'print' });
   const $s = (q) => sh.querySelector(q); const range = $s('#prRange');
   if (sides !== 'one' && layout === 'booklet') bind = 'short';
   const copies = () => clamp(parseInt($s('#prCopies').value, 10) || 1, 1, 99);
@@ -5543,6 +5650,30 @@ function openPrint() {
     const sheets = o.sides === 'one' ? sidesN : Math.ceil(sidesN / 2); const tot = sheets * o.copies;
     return `${l.length} page${l.length > 1 ? 's' : ''} on <b>${tot} sheet${tot > 1 ? 's' : ''}</b> of paper${o.copies > 1 ? ` (${o.copies} copies)` : ''}${o.layout === 'booklet' ? '. Fold the stack in half and staple on the fold.' : ''}`;
   };
+  // Live preview: the sides of paper in print order, drawn from the page thumbnails.
+  let side = 0, pvTok = 0; const pvCache = new Map();
+  const sidesOf = (l) => {
+    const o = opts(); if (o.layout === 'nup') { const out = []; for (let i = 0; i < l.length; i += o.nup) out.push(l.slice(i, i + o.nup)); return out; }
+    if (o.layout === 'booklet') { const N = Math.ceil(l.length / 4) * 4 || 4, out = []; for (let k = 0; k < N / 4; k++) out.push([l[N - 1 - 2 * k], l[2 * k]], [l[2 * k + 1], l[N - 2 - 2 * k]]); return out; }
+    return l.map((p) => [p]);
+  };
+  const pvPage = async (p) => { if (!pvCache.has(p.id)) { const c = document.createElement('canvas'); const g = geo(p); await paintThumb(p, c, Math.min(560 / g.w, 760 / g.h)); pvCache.set(p.id, c); if (pvCache.size > 24) pvCache.delete(pvCache.keys().next().value); } return pvCache.get(p.id); };
+  const preview = async () => {
+    const tok = ++pvTok; const l = pick() || []; const all = sidesOf(l); side = clamp(side, 0, Math.max(0, all.length - 1)); const o = opts(); const lbl = $s('#ppLbl');
+    sh.querySelector('[data-pg="-1"]').disabled = side <= 0; sh.querySelector('[data-pg="1"]').disabled = side >= all.length - 1;
+    if (!all.length) { lbl.textContent = 'Nothing to print'; $s('.pp-sheet').hidden = true; return; } $s('.pp-sheet').hidden = false;
+    lbl.textContent = o.sides === 'one' ? `Sheet ${side + 1} of ${all.length}` : `Sheet ${(side >> 1) + 1}, ${side % 2 ? 'back' : 'front'}`;
+    const P = PAPERS[o.paper === 'doc' ? 'a4' : o.paper]; const g0 = geo(all[side].find(Boolean) || l[0]); let W, H, cells;
+    if (o.layout === 'normal') { if (o.paper === 'doc') { W = g0.w; H = g0.h; } else { const land = g0.w > g0.h; W = land ? P[2] : P[1]; H = land ? P[1] : P[2]; } cells = [[0, 0, W, H]]; }
+    else if (o.layout === 'nup') { const [cols, rows, land] = NUP[o.nup] || NUP[2]; W = land ? P[2] : P[1]; H = land ? P[1] : P[2]; const m = 18, gp = 8, cw = (W - 2 * m - gp * (cols - 1)) / cols, ch = (H - 2 * m - gp * (rows - 1)) / rows; cells = all[side].map((_, j) => [m + (j % cols) * (cw + gp), m + Math.floor(j / cols) * (ch + gp), cw, ch]); }
+    else { W = P[2]; H = P[1]; cells = [[14, 14, W / 2 - 28, H - 28], [W / 2 + 14, 14, W / 2 - 28, H - 28]]; }
+    const cvs = []; for (const p of all[side]) cvs.push(p ? await pvPage(p).catch(() => null) : null); if (tok !== pvTok || !sh.isConnected) return;
+    const box = $s('.pp-stage').getBoundingClientRect(); const k = Math.min(box.width / W, box.height / H); const d = Math.min(devicePixelRatio || 1, 2); const el = $s('.pp-sheet'), cv = el.firstElementChild; el.style.width = W * k + 'px'; el.style.height = H * k + 'px'; cv.width = W * k * d; cv.height = H * k * d;
+    const x = cv.getContext('2d'); x.scale(k * d, k * d); x.fillStyle = '#fff'; x.fillRect(0, 0, W, H); if (o.gray) x.filter = 'grayscale(1)';
+    cells.forEach(([cx, cy, cw, ch], j) => { const c = cvs[j]; if (!c) return; const q = Math.min(cw / c.width, ch / c.height); const w = c.width * q, h = c.height * q; x.drawImage(c, cx + (cw - w) / 2, cy + (ch - h) / 2, w, h); if (o.borders) { x.strokeStyle = '#999'; x.lineWidth = 0.6; x.strokeRect(cx + (cw - w) / 2, cy + (ch - h) / 2, w, h); } });
+    if (o.layout === 'booklet') { x.strokeStyle = '#bbb'; x.setLineDash([4, 4]); x.beginPath(); x.moveTo(W / 2, 0); x.lineTo(W / 2, H); x.stroke(); }
+  };
+  sh.querySelectorAll('[data-pg]').forEach((b) => b.onclick = () => { side += +b.dataset.pg; preview(); });
   const paint = () => {
     sh.querySelectorAll('[data-sc]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sc === scope));
     sh.querySelectorAll('[data-sd]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.sd === sides));
@@ -5551,13 +5682,13 @@ function openPrint() {
     range.hidden = scope !== 'range'; $s('#prBindF').hidden = sides === 'one' || layout === 'booklet'; $s('#prNupRow').hidden = layout === 'normal';
     $s('#prNup').hidden = layout !== 'nup'; $s('#prCollate').closest('label').hidden = copies() < 2;
     const edge = bind === 'long' || layout === 'booklet' ? (layout === 'booklet' ? 'short edge' : 'long edge') : 'short edge';
-    let note = sides === 'one' ? (layout === 'booklet' ? 'A booklet needs both sides of each sheet. Choose Two-sided, or Manual two-sided if your printer cannot.' : 'Prints on one side of each sheet.')
+    let note = sides === 'one' ? (layout === 'booklet' ? 'A booklet needs both sides of each sheet. Choose Both sides, or By hand if your printer cannot.' : 'Prints on one side of each sheet.')
       : sides === 'two' ? (desk ? `The print dialog opens with two-sided printing set to flip on the ${edge}. If it is not ticked, open <b>More settings</b> and tick <b>Print on both sides</b>.` : `In the print screen choose <b>Two-sided</b> and <b>${edge === 'long edge' ? 'Long edge' : 'Short edge'}</b>.`)
       : `For printers that cannot print both sides. Print the fronts, put the printed stack back in the paper tray so the blank sides will be printed, then print the backs. Try it with two sheets first, because trays differ between printers.`;
     if (layout !== 'normal' || $s('#prPaper').value !== 'doc') note += ' In the print dialog keep the scale at <b>Default</b> or <b>Fit</b>, and pick the same paper size.';
-    $s('#prNote').innerHTML = note; $s('#prSum').innerHTML = summary();
+    $s('#prNote').innerHTML = note; $s('#prSum').innerHTML = summary(); preview();
     const acts = $s('#prActs');
-    acts.innerHTML = `<button class="btn" data-x>Cancel</button><button class="btn" data-pv title="Open the pages exactly as they will print">${icon('search')} Preview</button>` + (sides === 'manual'
+    acts.innerHTML = `<button class="btn" data-x>Cancel</button><button class="btn" data-pv title="Open the pages exactly as they will print">Open as PDF</button>` + (sides === 'manual'
       ? `<button class="btn" data-go="fronts">1. Print fronts</button><button class="btn primary" data-go="backs">2. Print backs</button>`
       : `<button class="btn primary" data-go="all">${icon('print')} Print</button>`);
     acts.querySelector('[data-x]').onclick = closeSheet;
@@ -5579,7 +5710,7 @@ function openPrint() {
     const o = opts(); lsSet('pdfmate.print', { sides, bind, layout, nup: o.nup, paper: o.paper, content: o.content, gray: o.gray, label: o.label, borders: o.borders, collate: o.collate });
     const list = pick(); if (!list) { toast('Enter a page range such as 1-3, 6', { err: true }); range.focus(); return; }
     if (!list.length) { toast('No pages match. Check the range and the odd or even choice.', { err: true }); return; }
-    if (layout === 'booklet' && sides === 'one') { toast('Choose Two-sided or Manual two-sided for a booklet', { err: true }); return; }
+    if (layout === 'booklet' && sides === 'one') { toast('Choose Both sides or By hand for a booklet', { err: true }); return; }
     const btns = sh.querySelectorAll('.acts .btn'); btns.forEach((b) => b.disabled = true);
     const pr = $s('.progress'); pr.hidden = false; const bar = pr.querySelector('i'); bar.style.width = '0';
     try {
@@ -5598,7 +5729,7 @@ function openPrint() {
     if (ly) { layout = ly.dataset.ly; if (layout === 'booklet' && sides === 'one') sides = 'two'; paint(); }
     if (cp) { $s('#prCopies').value = clamp(copies() + +cp.dataset.cp, 1, 99); paint(); }
   });
-  sh.addEventListener('input', () => { $s('#prSum').innerHTML = summary(); $s('#prCollate').closest('label').hidden = copies() < 2; });
+  sh.addEventListener('input', (e) => { if (e.target.id === 'prRange') preview(); $s('#prSum').innerHTML = summary(); $s('#prCollate').closest('label').hidden = copies() < 2; });
   sh.addEventListener('change', paint);
   paint();
 }
@@ -5606,7 +5737,7 @@ function openPrint() {
 /* ---------- Raster, compress, split, page numbers, watermark ---------- */
 async function rasterizePdf(bytes, dpi = 150, q = 0.85, onProgress, gray) {
   const pdf = await pdfjsLib.getDocument({ ...PDFJS_OPTS, data: bytes.slice() }).promise;
-  const out = await PL.PDFDocument.create(); out.setProducer('Meridian PDF Mate by Tango Juliet Dev');
+  const out = await PL.PDFDocument.create(); out.setProducer(APP_BY);
   for (let i = 1; i <= pdf.numPages; i++) {
     const pg = await pdf.getPage(i); const v1 = pg.getViewport({ scale: 1 });
     const scale = Math.min(dpi / 72, 4200 / Math.max(v1.width, v1.height)); const vp = pg.getViewport({ scale });
@@ -5790,7 +5921,7 @@ function openGoto() {
 }
 function fitPage() {
   const p = S.pages[S.current]; if (!p) return; const g = geo(p);
-  const z = Math.min((viewer.clientWidth - 48) / g.w, (viewer.clientHeight - 110 - chromeH()) / g.h);
+  const z = Math.min((viewer.clientWidth - 48) / g.w, (viewer.clientHeight - 150 - chromeH()) / g.h);
   setZoom(z); scrollToPage(S.current, false);
 }
 
@@ -5813,7 +5944,7 @@ async function gotoDest(d, dest) {
     const ref = dest[0]; const idx = typeof ref === 'number' ? ref : await d.pdf.getPageIndex(ref);
     const i = S.pages.findIndex((p) => p.docId === d.id && p.index === idx);
     if (i < 0) { toast('That page was removed from this document'); return; }
-    scrollToPage(i); if (innerWidth <= 760) setSidebar(false);
+    scrollToPage(i); if (innerWidth < 1024) setSidebar(false);
   } catch (e) { toast('Could not open that bookmark', { err: true }); }
 }
 function setSbView(v) {
@@ -6086,7 +6217,7 @@ async function buildDocx(pdf, mode, onProgress) {
   const types = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/><Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/></Types>`;
   const root = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/></Relationships>`;
   const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
-  const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>Meridian PDF Mate</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`;
+  const core = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>${APP_NAME}</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created></cp:coreProperties>`;
   const enc = new TextEncoder();
   const files = [{ name: '[Content_Types].xml', data: enc.encode(types) }, { name: '_rels/.rels', data: enc.encode(root) }, { name: 'docProps/core.xml', data: enc.encode(core) }, { name: 'word/document.xml', data: enc.encode(document) }, { name: 'word/styles.xml', data: enc.encode(styles) }, { name: 'word/_rels/document.xml.rels', data: enc.encode(rels) }, ...media.map((m) => ({ name: 'word/media/' + m.name, data: m.data }))];
   const z = makeZip(files); return new Blob([z], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
@@ -6348,14 +6479,14 @@ function openFormList() {
 function updateMeta() {
   queueMicrotask(renderTabs);
   const n = S.pages.length;
-  $('#docMeta').textContent = n ? `${n} page${n > 1 ? 's' : ''}${S.dirty ? ' · Edited' : ''}` : 'No document';
-  document.title = n ? `${$('#docName').value || 'Untitled'}${S.dirty ? ' (edited)' : ''} · Meridian PDF Mate` : 'Meridian PDF Mate';
+  $('#docMeta').textContent = n ? `${n} page${n > 1 ? 's' : ''} · ${S.dirty ? 'Edited, not saved' : 'No changes'}` : 'No document';
+  document.title = n ? `${$('#docName').value || 'Untitled'}${S.dirty ? ' (edited)' : ''} · ${APP_NAME}` : '' + APP_NAME + '';
 }
 let tourQueued = false;
 function updateChrome() {
   if (S.pages.length && !tourQueued && !tourSeen()) { tourQueued = true; setTimeout(() => startTour(false), 900); }
   const has = S.pages.length > 0;
-  $('#btnSave').disabled = !has; $('#btnPrint').disabled = !has; $('#tools').hidden = !has && S.cat !== 'design'; $('#btnUndo').disabled = !S.hist.length; $('#btnRedo').disabled = !S.fut.length;
+  $('#btnSave').disabled = !has; $('#btnPrint').disabled = !has; $('#tools').hidden = !has; if (document.body.classList.contains('home') === has) { document.body.classList.toggle('home', !has); catInd(false); applyNight(); } if (!has) toolSheet(false); $('#btnUndo').disabled = !S.hist.length; $('#btnRedo').disabled = !S.fut.length;
   $('#zoomIn').disabled = $('#zoomOut').disabled = $('#zoomLbl').disabled = !has;
   { const fi = $('#findInput'); if (fi) fi.disabled = !has; const vd = $('#viewDock'); if (vd) vd.classList.toggle('nodoc', !has); if (!has) { const ts = $('#tsearch'); if (ts) ts.classList.remove('open'); } }
   $$('#sbFoot .tbtn').forEach((b) => b.disabled = !has);
@@ -6366,9 +6497,8 @@ $('#btnUndo').addEventListener('click', undo); $('#btnRedo').addEventListener('c
 $('#zoomIn').addEventListener('click', () => setZoom(S.zoom * 1.25)); $('#zoomOut').addEventListener('click', () => setZoom(S.zoom / 1.25));
 $('#zoomLbl').addEventListener('click', (e) => {
   const pct = (v) => ({ label: v + '%', icon: Math.abs(S.zoom * 75 - v) < 0.6 ? 'check' : 'zin', run: () => setZoom(v / 75) });
-  openMenu(e.currentTarget, [{ label: 'Fit width', icon: 'fit', run: () => setZoom(0, true) }, { label: 'Whole page', icon: 'fitpage', run: () => { const p = S.pages[S.current]; if (!p) return; const g = geo(p); setZoom(Math.min((viewer.clientWidth - 40) / g.w, (viewer.clientHeight - 60 - chromeH()) / g.h)); scrollToPage(S.current, false); } }, '-', ...[50, 100, 150, 200, 400, 800, 1600, 3600].map(pct)]);
+  openMenu(e.currentTarget, [{ label: 'Fit width', icon: 'fit', kbd: 'Ctrl 0', run: () => fitWidth() }, { label: 'Whole page', icon: 'fitpage', run: () => { const p = S.pages[S.current]; if (!p) return; const g = geo(p); setZoom(Math.min((viewer.clientWidth - 40) / g.w, (viewer.clientHeight - 150 - chromeH()) / g.h)); scrollToPage(S.current, false); } }, '-', ...[50, 100, 150, 200, 400, 800, 1600, 3600].map(pct)]);
 });
-$('#btnOpen').addEventListener('click', () => $('#fileOpen').click());
 $('#tabNew').addEventListener('click', () => $('#fileOpen').click());
 $('#tabList').addEventListener('click', (e) => { const x = e.target.closest('[data-x]'); if (x) { e.stopPropagation(); closeTab(+x.dataset.x); return; } const t = e.target.closest('.dtab'); if (t) switchTab(+t.dataset.k); });
 
@@ -6427,14 +6557,14 @@ $('#tabList').addEventListener('contextmenu', (e) => {
   let cur = null, t = 0, lastOn = 0;
   const hide = () => { clearTimeout(t); cur = null; if (tip.classList.contains('on')) lastOn = Date.now(); tip.classList.remove('on'); };
   const show = (el) => {
-    const txt = el.dataset.tip; if (!txt || !el.isConnected) return; tip.textContent = txt; tip.classList.add('on');
+    const txt = el.dataset.tip; if (!txt || !el.isConnected) return; tip.textContent = keyTxt(txt); tip.classList.add('on');
     const r = el.getBoundingClientRect(), w = tip.offsetWidth, h = tip.offsetHeight; let y = r.bottom + 8; if (y + h > innerHeight - 6) y = r.top - h - 8;
     const x = clamp(r.left + r.width / 2 - w / 2, 6, innerWidth - w - 6); tip.style.left = x + 'px'; tip.style.top = y + 'px';
   };
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType && e.pointerType !== 'mouse') return;
     const el = e.target.closest && e.target.closest('button, .zlbl, #pageInd, [data-tip]');
-    if (!el || el.closest('.sheet, .menu, .fullview, .ds')) { if (cur) hide(); return; }
+    if (!el || el.closest('.sheet, .menu, .ds')) { if (cur) hide(); return; }
     if (!el.dataset.tip && el.title) { el.dataset.tip = el.title; el.removeAttribute('title'); }
     if (el === cur) return; hide(); if (!el.dataset.tip) return; cur = el; t = setTimeout(() => { if (cur === el) show(el); }, Date.now() - lastOn < 700 ? 80 : 1500);
   }, true);
@@ -6453,7 +6583,6 @@ $('#eDesign').addEventListener('click', () => openDesign());
 $('#eNotes').addEventListener('click', () => openNotebooks());
 $('#eMerge').addEventListener('click', () => openMerge());
 $('#eSplit').addEventListener('click', () => openSplit());
-$('#btnNotes').addEventListener('click', () => openNotebooks());
 $('#eScan').addEventListener('click', startScan);
 $('#fileOpen').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; openFilesInTabs(f); });
 $('#fileImg').addEventListener('change', (e) => { const f = [...e.target.files]; e.target.value = ''; addFiles(f, S.pages.length ? S.current + 1 : 0); });
@@ -6462,24 +6591,69 @@ $('#docName').addEventListener('keydown', (e) => { if (e.key === 'Enter') e.targ
 const sysTheme = () => (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 function curTheme() { const t = lsGet('pdfmate.theme', null); return t === 'light' || t === 'dark' ? t : sysTheme(); }
 function themeLabel() { return curTheme() === 'dark' ? 'Dark' : 'Light'; }
-function markThemeBtn() { const b = $('#btnTheme'); if (!b) return; const d = curTheme() === 'dark'; b.innerHTML = icon(d ? 'sun' : 'theme'); b.title = d ? 'Switch to light mode' : 'Switch to dark mode'; b.setAttribute('aria-label', b.title); }
-function cycleTheme() {
-  if (lsGet('pdfmate.night', 'off') !== 'off') { lsSet('pdfmate.night', 'off'); applyNight(); }
-  const n = curTheme() === 'dark' ? 'light' : 'dark'; lsSet('pdfmate.theme', n); document.documentElement.setAttribute('data-theme', n); markThemeBtn();
+function setTheme(v) { // 'light' | 'dark' | 'auto' | 'night'
+  if (v === 'night') { lsSet('pdfmate.night', lsGet('pdfmate.nightLast', 0.6)); applyNight(); return; }
+  if (lsGet('pdfmate.night', 'off') !== 'off') { lsSet('pdfmate.night', 'off'); delete document.documentElement.dataset.night; }
+  lsSet('pdfmate.theme', v); applyNight();
 }
-$('#btnMore').addEventListener('click', (e) => infoMenu(e.currentTarget));
-$('#btnNight').addEventListener('click', (e) => toggleNight(e.currentTarget));
-$('#btnTheme').addEventListener('click', () => cycleTheme());
-$$('#viewDock [data-dtool]').forEach((b) => { b.innerHTML = icon(b.dataset.dtool); b.addEventListener('click', () => { if (!S.pages.length) return; closeEditor(false); setTool(b.dataset.dtool); }); });
-function infoMenu(anchor) {
-  if (menuEl && menuEl.classList.contains('infopop')) { closeMenu(); return; }
-  closeMenu(); const m = document.createElement('div'); m.className = 'menu infopop'; m.setAttribute('role', 'menu');
-  const T = (k, ic, t, d) => `<button class="ip-tile" role="menuitem" data-k="${k}"><span class="ip-ic">${icon(ic)}</span><span class="ip-tx"><b>${t}</b><small>${d}</small></span></button>`;
-  m.innerHTML = T('keys', 'kbd', 'Keyboard shortcuts', 'Every tool has a key') + T('tour', 'tour', 'Quick tour', 'A one minute walk through') + T('about', 'info', 'About', `Version ${VERSION}, contact`) + T('guide', 'reading', 'App guide', 'How it works, safety, installing') + T('update', 'download', 'Update', 'Check for a new version and refresh');
-  m.addEventListener('click', (e) => { const b = e.target.closest('[data-k]'); if (!b) return; closeMenu(); const k = b.dataset.k; if (k === 'keys') openShortcuts(); else if (k === 'tour') { if (S.pages.length) startTour(true); else toast('Open a PDF first to take the tour'); } else if (k === 'update') checkUpdate(); else if (k === 'guide') appGuide(); else about(); });
-  document.body.appendChild(m); menuEl = m; const r = anchor.getBoundingClientRect();
-  m.style.left = clamp(r.right - m.offsetWidth, 8, innerWidth - m.offsetWidth - 8) + 'px'; m.style.top = (r.bottom + 8) + 'px';
-  setTimeout(() => { document.addEventListener('pointerdown', menuOutside, true); document.addEventListener('keydown', menuKey); const f = m.querySelector('button'); if (f) f.focus(); }, 0);
+const themeKey = () => { if (lsGet('pdfmate.night', 'off') !== 'off') return 'night'; const t = lsGet('pdfmate.theme', null); return t === 'light' || t === 'dark' ? t : 'auto'; };
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyNight());
+function cycleTheme() { setTheme(curTheme() === 'dark' && themeKey() !== 'night' ? 'light' : 'dark'); }
+$('#btnMore').addEventListener('click', (e) => mainMenu(e.currentTarget));
+$$('#viewDock [data-dtool]').forEach((b) => { b.innerHTML = icon(b.dataset.dtool); b.addEventListener('click', () => { if (!S.pages.length) return; closeEditor(false); setTool(b.dataset.dtool === 'hand' && S.tool === 'hand' ? 'select' : b.dataset.dtool); }); });
+function mainMenu(anchor) {
+  const has = S.pages.length > 0, phone = innerWidth < 600;
+  openMenu(anchor, [
+    { label: has ? 'Open another PDF' : 'Open PDF', icon: 'open', kbd: 'Ctrl O', run: () => $('#fileOpen').click() },
+    { label: 'New blank PDF', icon: 'blank', run: () => openNewPdf() },
+    { label: 'Notebooks', icon: 'nb', kbd: 'Ctrl Shift L', run: () => openNotebooks() },
+    ...(has ? [{ label: 'Save to Notebooks', icon: 'download', run: () => nbSaveCurrent() }] : []),
+    ...(has && phone ? ['-', { label: 'Print', icon: 'print', run: () => openPrint() }, { label: 'Redo', icon: 'redo', disabled: !S.fut.length, run: () => redo() }, { h: 'More tools' }, ...CATS.filter((c) => !MAIN_CATS.includes(c[0])).map(([k, label, ic]) => ({ label, icon: ic, run: () => pickCat(k) }))] : []),
+    '-',
+    { label: 'Settings and help', icon: 'gear', run: () => openSettings() },
+    ...(has ? [{ label: 'Close document', icon: 'close', run: () => closeTab(WS.active) }] : [])
+  ]);
+}
+/* ---------- Settings ---------- */
+function openSettings() {
+  const sw = (id, on, t, d) => `<label class="set-row"><span>${t}${d ? `<small>${d}</small>` : ''}</span><input type="checkbox" role="switch" data-sw="${id}" ${on ? 'checked' : ''}></label>`;
+  const go = (id, ic, t, d) => `<button class="set-row" data-go="${id}">${icon(ic)}<span>${t}${d ? `<small>${d}</small>` : ''}</span>${icon('chevr')}</button>`;
+  const th = themeKey(), nb = lsGet('pdfmate.night', 'off');
+  const sh = sheet(`<h2>Settings</h2>
+    <div class="set-h" style="margin-top:16px">Appearance</div><div class="set-g">
+      <div class="set-row"><span>Theme</span><div class="seg" role="group" aria-label="Theme">${[['light', 'Light'], ['dark', 'Dark'], ['auto', 'Auto'], ['night', 'Night']].map(([k, l]) => `<button data-th="${k}" aria-pressed="${k === th}">${l}</button>`).join('')}</div></div>
+      <div class="set-row" id="setDim" ${th === 'night' ? '' : 'hidden'}><span>Page brightness<small>For a dark bridge. Saved and printed files are not changed.</small></span><input type="range" min="0.2" max="1" step="0.05" value="${nb === 'off' ? 0.6 : nb}" data-dim aria-label="Page brightness at night"></div></div>
+    <div class="set-h">Reading</div><div class="set-g">
+      ${sw('nav', NAV.on, 'Mini map', 'Shows where you are when zoomed in')}${sw('ruler', RUL.on, 'Line guide', 'Highlights the line you are reading')}
+      ${sw('cs', FIND.cs, 'Search: match capital letters')}${sw('ww', FIND.ww, 'Search: whole words only')}</div>
+    <div class="set-h">Pen</div><div class="set-g">
+      ${sw('stylus', INK.stylus, 'Only the stylus draws', 'Fingers scroll and zoom')}${sw('press', INK.pressure, 'Use pen pressure')}${sw('snap', INK.snap, 'Tidy shapes', 'Hold still at the end of a stroke')}</div>
+    <div class="set-h">Saving</div><div class="set-g">
+      ${sw('keepc', lsGet('pdfmate.keepComments', true), 'Keep markup as comments', 'Others can reply to or remove it in Adobe Acrobat')}
+      <label class="set-row"><span>Your name on comments</span><input class="inp" data-author value="${esc(lsGet('pdfmate.author', '') || '')}" placeholder="Name or rank" autocomplete="off"></label>
+      <label class="set-row"><span>Paper for new blank pages</span><select class="inp" data-paper>${PAPERS_T.map(([k, l]) => `<option value="${k}" ${k === defPaper() ? 'selected' : ''}>${l}</option>`).join('')}</select></label></div>
+    <div class="set-h">App and help</div><div class="set-g">
+      ${isStandalone() ? '' : go('install', 'install', 'Install the app', 'Its own window and icon, works offline')}${go('update', 'download', 'Check for updates', `Version ${VERSION}`)}${go('guide', 'reading', 'App guide', 'How it works and why it is safe')}
+      ${go('keys', 'kbd', 'Keyboard shortcuts')}${go('tour', 'tour', 'Quick tour')}${go('about', 'info', 'About and contact')}</div>
+    <div class="acts"><button class="btn primary" data-x>Done</button></div>`, { cls: 'settings' });
+  sh.querySelector('[data-x]').onclick = closeSheet;
+  sh.addEventListener('click', (e) => {
+    const t = e.target.closest('[data-th]'); if (t) { setTheme(t.dataset.th); sh.querySelectorAll('[data-th]').forEach((z) => z.setAttribute('aria-pressed', z === t)); sh.querySelector('#setDim').hidden = t.dataset.th !== 'night'; return; }
+    const g = e.target.closest('[data-go]'); if (!g) return; const k = g.dataset.go; closeSheet();
+    if (k === 'install') doInstall(); else if (k === 'update') checkUpdate(); else if (k === 'guide') appGuide(); else if (k === 'keys') openShortcuts(); else if (k === 'about') about(); else if (S.pages.length) startTour(true); else toast('Open a PDF first, then start the tour');
+  });
+  sh.addEventListener('input', (e) => { if (e.target.matches('[data-dim]')) { const v = +e.target.value; lsSet('pdfmate.night', v); lsSet('pdfmate.nightLast', v); applyNight(); } });
+  sh.addEventListener('change', (e) => {
+    const t = e.target; if (t.matches('[data-author]')) { lsSet('pdfmate.author', t.value.trim()); return; } if (t.matches('[data-paper]')) { lsSet('pdfmate.paper', t.value); return; }
+    const k = t.dataset.sw, v = t.checked; if (!k) return;
+    if (k === 'nav') { NAV.on = v; lsSet('pdfmate.nav', v); NAV.key = ''; navUpdate(); markViewBtns(); }
+    else if (k === 'ruler') { if (RUL.on !== v) { if (S.pages.length) toggleRuler(); else { t.checked = false; toast('Open a PDF first, then switch on the line guide'); } } }
+    else if (k === 'cs' || k === 'ww') { FIND[k] = v; lsSet('pdfmate.find.' + k, v); $('#findOpts').classList.toggle('on', FIND.cs || FIND.ww); }
+    else if (k === 'stylus') { INK.stylus = v; saveInk(); viewer.classList.toggle('stylus-only', v); }
+    else if (k === 'press') { INK.pressure = v; saveInk(); }
+    else if (k === 'snap') { INK.snap = v; lsSet('pdfmate.snap', v); saveInk(); }
+    else if (k === 'keepc') lsSet('pdfmate.keepComments', v);
+  });
 }
 /* ---------- 3.13: update and full refresh ---------- */
 let skipUnloadPrompt = false;
@@ -6498,7 +6672,7 @@ async function checkUpdate() {
   sh.querySelector('[data-go]').onclick = () => { closeSheet(); applyUpdate(); };
 }
 async function applyUpdate() {
-  const t = toast('Updating Meridian PDF Mate', { spin: true, sticky: true });
+  const t = toast('Updating ' + APP_NAME + '', { spin: true, sticky: true });
   try { clearTimeout(saveT); await saveSession(); } catch (e) {}
   try {
     if ('serviceWorker' in navigator) {
@@ -6517,17 +6691,17 @@ async function applyUpdate() {
 }
 function appGuide() {
   const sec = (ic, t, body, open) => `<details class="gd"${open ? ' open' : ''}><summary><span class="gd-ic">${icon(ic)}</span><b>${t}</b>${CHEV}</summary><div class="gd-b">${body}</div></details>`;
-  const sh = sheet(`<div class="about-hero"><div class="about-ic">${icon('reading')}</div><div><h2 style="margin:0">App guide</h2><p class="sub" style="margin:2px 0 0">Meridian PDF Mate · version ${VERSION}</p></div></div>
+  const sh = sheet(`<div class="about-hero"><div class="about-ic">${icon('reading')}</div><div><h2 style="margin:0">App guide</h2><p class="sub" style="margin:2px 0 0">${APP_NAME} · version ${VERSION}</p></div></div>
     <div class="gd-list">
     ${sec('info', 'What this app is', `<p>A complete PDF workspace that runs in your browser. Open, fill, sign, stamp, mark up, merge, split, print and export documents, and design photo albums, calendars, posters and presentations in the Design studio.</p><p>It was built by a serving seafarer for people who work on locked-down computers, on slow or no internet, and with confidential paperwork.</p>`, true)}
     ${sec('open', 'How it works', `<p>The app is a set of files your browser downloads once. After that, every feature runs on your own device using the browser's engine. Documents are read, edited and saved in memory and in the browser's private storage on this device.</p><ul><li>Nothing is sent to a server for processing.</li><li>After the first visit it works fully offline, including at sea.</li><li>Your open documents and designs are kept between sessions on this device.</li></ul>`)}
     ${sec('lock', 'Why it is safe', `<ul><li><b>Your files never leave the device.</b> There is no upload, no cloud copy and no server that could be breached.</li><li><b>No tracking.</b> No analytics, adverts or third-party scripts run inside the app.</li><li><b>Browser sandbox.</b> It runs inside the same security sandbox as any web page in Chrome or Edge, so it cannot reach your other files or programs unless you choose a file yourself.</li><li><b>Proven libraries.</b> PDF reading and writing use pdf.js by Mozilla and pdf-lib, both open source and widely audited.</li><li><b>Works without internet.</b> You can switch off Wi-Fi and it keeps working, which shows nothing depends on a connection.</li></ul>`)}
     ${sec('sign', 'Why there is no sign-in', `<p>Accounts exist to store your data on someone else's computer. This app stores nothing anywhere except your own device, so there is nothing to log in to, no password to leak and no account to be hacked or closed.</p><p>It also means no subscription, no trial that runs out and no watermark on your documents.</p>`)}
-    ${sec('install', 'Install it as an app', `<p>Installing adds an app icon and its own window. It needs no administrator rights on most computers, takes a few seconds and can be removed like any app.</p><ul><li><b>Windows or Mac, Chrome or Edge:</b> click the install icon at the right of the address bar, or open the browser menu and choose Install Meridian PDF Mate.</li><li><b>Android, Chrome:</b> open the menu and tap Install app or Add to Home screen.</li><li><b>iPhone or iPad, Safari:</b> tap Share, then Add to Home Screen.</li></ul><p>On Windows you can then set it as the default app for PDF files from Settings, Apps, Default apps.</p>`)}
+    ${sec('install', 'Install it as an app', `<p>Installing adds an app icon and its own window. It needs no administrator rights on most computers, takes a few seconds and can be removed like any app.</p><ul><li><b>Windows or Mac, Chrome or Edge:</b> click the install icon at the right of the address bar, or open the browser menu and choose Install ${APP_NAME}.</li><li><b>Android, Chrome:</b> open the menu and tap Install app or Add to Home screen.</li><li><b>iPhone or iPad, Safari:</b> tap Share, then Add to Home Screen.</li></ul><p>On Windows you can then set it as the default app for PDF files from Settings, Apps, Default apps.</p>`)}
     ${sec('check', 'What makes it different', `<ul><li>Free, with every feature included.</li><li>No installation file and no admin rights needed, so it runs on ship and office computers.</li><li>Works offline, made for life at sea.</li><li>Fill forms, sign, stamp, scan, OCR, compare, redact, protect with a password and export to Word.</li><li>A full Design studio with 90 templates, calendars and print-ready export.</li><li>Light, dark and red bridge night mode.</li></ul>`)}
     ${sec('form', 'Forms, digital signatures and notebooks', `<ul><li><b>Make fillable forms.</b> Forms tab: add text, paragraph, check box, option, dropdown, date and signature fields, or let Detect fields turn blank lines and boxes into fields. Save with Keep fillable and the form works in Adobe Acrobat, Chrome and phone readers.</li><li><b>Digital signatures.</b> Fill &amp; Sign, Digital sign. A digital ID (certificate and key, kept on this device behind your password) signs the PDF so any later change is detectable. Opening a signed PDF checks it automatically. Self-issued IDs prove the file is unchanged; for legally recognised signatures import an ID from a certificate authority (.p12 or .pfx).</li><li><b>Comments that travel.</b> Notes, highlights, underlines, shapes, arrows and drawings are saved as real PDF comments, so colleagues see, reply to and remove them in Adobe Acrobat, Edge or Chrome. Comments made in those apps open here as editable markup. Choose Flatten in the Save window to print them into the page instead.</li><li><b>Notebooks.</b> A library with folders and subfolders, colours and icons, search, favourites and lined, grid or dotted notebooks. Notebooks stay editable and save themselves as you write. In Chrome or Edge on a computer, choose a folder (for example in OneDrive or on a USB stick) and every notebook is also kept there as a normal PDF; choose the same folder on another computer to bring everything in. PDFs you drop into that folder are added too.</li></ul>`)}
     ${sec('download', 'Your data and backups', `<p>Work is saved in this browser on this device. Clearing the browser's site data, or using a private window, removes it, including Notebooks and digital IDs. To keep a copy, save your PDF, or in the Design studio choose Save project file.</p><p>Each device keeps its own work; nothing syncs between devices.</p>`)}
-    ${sec('tour', 'Updates', `<p>When a new version is published the app downloads it quietly in the background. To switch to it straight away, open i, then Update. Your open documents are kept.</p>`)}
+    ${sec('tour', 'Updates', `<p>When a new version is published the app downloads it quietly in the background. To switch to it straight away, open More, Settings and help, then Check for updates. Your open documents are kept.</p>`)}
     ${sec('mail', 'Help and feedback', `<p>Suggestions, problems or requests: <b>tangojulietdev@gmail.com</b>. Every message is read.</p>`)}
     </div>
     <div class="acts">${isStandalone() ? '' : `<button class="btn" data-k="install">${icon('install')} Install</button>`}<button class="btn primary" data-x>Done</button></div>`, { wide: true });
@@ -6535,10 +6709,10 @@ function appGuide() {
   const ib = sh.querySelector('[data-k="install"]'); if (ib) ib.onclick = () => { closeSheet(); doInstall(); };
 }
 function about() {
-  const sh = sheet(`<div class="about-hero"><div class="about-ic">${icon('sign')}</div><div><h2 style="margin:0">Meridian PDF Mate</h2><p class="sub" style="margin:2px 0 0">Version ${VERSION} · Tango Juliet Dev</p></div></div>
+  const sh = sheet(`<div class="about-hero"><div class="about-ic">${icon('sign')}</div><div><h2 style="margin:0">${APP_NAME}</h2><p class="sub" style="margin:2px 0 0">Version ${VERSION} · Tango Juliet Dev</p></div></div>
     <p class="about-lead">PDF editor for seafarers. Fill, sign, mark up and organise ship's documents.</p>
     <div class="about-facts"><span>${icon('offline')} Works offline</span><span>${icon('open')} No installation</span><span>${icon('lock')} Files stay on this device</span></div>
-    <div class="about-mail"><div><b>Suggestions or problems</b><span>tangojulietdev@gmail.com</span></div><a class="btn" href="mailto:tangojulietdev@gmail.com?subject=Meridian%20PDF%20Mate%20${VERSION}">${icon('mail')} Email</a></div>
+    <div class="about-mail"><div><b>Suggestions or problems</b><span>tangojulietdev@gmail.com</span></div><a class="btn" href="mailto:tangojulietdev@gmail.com?subject=${encodeURIComponent(APP_NAME)}%20${VERSION}">${icon('mail')} Email</a></div>
     <p class="about-small">Uses pdf.js and Tesseract (Apache 2.0) and pdf-lib (MIT).</p>
     <div class="acts">${isStandalone() ? '' : `<button class="btn" data-k="install">${icon('install')} Install</button>`}<button class="btn primary" data-x>Done</button></div>`);
   sh.querySelector('[data-x]').onclick = closeSheet;
@@ -6559,7 +6733,7 @@ document.addEventListener('keydown', (e) => {
   if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('#fileOpen').click(); return; }
   if (mod && (e.key === '=' || e.key === '+')) { e.preventDefault(); setZoom(S.zoom * 1.25); return; }
   if (mod && e.key === '-') { e.preventDefault(); setZoom(S.zoom / 1.25); return; }
-  if (mod && e.key === '0') { e.preventDefault(); setZoom(0, true); return; }
+  if (mod && e.key === '0') { e.preventDefault(); fitWidth(); return; }
   if (inField || $('#layer .scrim')) return;
   if (RUL.on && (e.key === 'ArrowDown' || e.key === 'ArrowUp') && !mod && !S.sel && S.tool !== 'objedit' && S.pages.length) { e.preventDefault(); rulStep(e.key === 'ArrowDown' ? 1 : -1); return; }
   if (S.poly && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); finishPoly(e.key === 'Escape' && false); return; }
@@ -6609,12 +6783,12 @@ function openShortcuts() {
 
 /* ---------- First-run tour ---------- */
 const TOUR = [
-  { sel: '#cats', t: 'Tool categories', d: 'Pick View, Comment, Edit, Fill & Sign, Pages or Protect & Tools. The row underneath shows that group\'s tools. Each tool has a one-letter shortcut that works from any group.' },
-  { sel: '#tabbar', t: 'Tabs', d: 'Keep several PDFs open at once. Drop files anywhere to open them in new tabs.' },
-  { sel: '#sidebar', t: 'Pages', d: 'Drag thumbnails to reorder. Shift-click to pick several, then rotate, duplicate or delete.' },
-  { sel: '#viewer', t: 'Right-click for more', d: 'Right-click a page or a mark for copy, paste, layering and align. Shift-click or Shift-drag selects several marks, and they snap to edges and centres as you drag.' },
-  { sel: '#btnMore', t: 'About and help', d: 'What the app can do, shortcuts, the tour and how to send suggestions.' },
-  { sel: '#btnSave', t: 'Save', d: 'Save, share or print. Your files never leave this device, and the app works offline. Press ? for all shortcuts.' },
+  { sel: '#cats', t: 'Tool groups', d: 'Fill, Sign, Stamp, Markup and Pages. Pick one to see its tools, pick it again to put them away. More has drawing, editing, form building and other tools.' },
+  { sel: '#dock', t: 'Tool groups', d: 'Tap a group to see its tools. Pick a tool, use it on the page, then tap Done.' },
+  { sel: '#sidebar', t: 'Pages', d: 'Drag to reorder. Shift-click to pick several, then rotate, duplicate or delete them. Right-click for more.' },
+  { sel: '#viewer', t: 'Work on the page', d: 'Tap something you added to select it, then drag to move it or pull a corner to resize. Its options open beside the page.' },
+  { sel: '#btnMore', t: 'Everything else', d: 'Open another file, Notebooks, settings, shortcuts and help.' },
+  { sel: '#btnSave', t: 'Save', d: 'Save or share the finished PDF. Your files never leave this device, and the app works offline.' }
 ];
 let tourEl = null, tourI = 0;
 function tourSeen() { try { return localStorage.getItem('pdfmate.tour') === '1'; } catch (e) { return true; } }
@@ -6663,14 +6837,14 @@ addEventListener('beforeunload', (e) => { saveTab(); if (skipUnloadPrompt) retur
 
 /* ---------- Boot ---------- */
 function boot() {
-  $('#btnSidebar').innerHTML = icon('sidebar'); $('#btnUndo').innerHTML = icon('undo'); $('#btnRedo').innerHTML = icon('redo');
-  $('#btnOpen').innerHTML = icon('open'); $('#btnNotes').innerHTML = icon('nb'); $('#eNotes').innerHTML = icon('nb') + ' Notebooks'; $('#btnInstall').innerHTML = icon('install'); $('#btnPrint').innerHTML = icon('print'); $('#btnMore').innerHTML = icon('info'); $('#btnNight').innerHTML = icon('moon'); markThemeBtn(); $('#saveIc').outerHTML = icon('share');
+  const put = { btnSidebar: 'sidebar', btnUndo: 'undo', btnRedo: 'redo', btnPrint: 'print', btnMore: 'more', tsIc: 'search', findPrev: 'up', findNext: 'down', findClose: 'close', tabNew: 'plus' };
+  for (const k in put) $('#' + k).innerHTML = icon(put[k]); $('#saveIc').outerHTML = icon('share');
+  $$('.hm-row[data-ic]').forEach((b) => { b.insertAdjacentHTML('afterbegin', icon(b.dataset.ic)); }); $$('[data-app-name]').forEach((n) => { n.textContent = APP_NAME; });
   $('#zoomIn').innerHTML = icon('zin'); $('#zoomOut').innerHTML = icon('zout');
-  for (const b of $$('.toolbar .tbtn[title], #tsIc[title]')) { b.dataset.tip = b.getAttribute('title'); b.removeAttribute('title'); }
+  for (const b of $$('.toolbar [title], .viewdock [title], .sb-foot [title]')) { b.dataset.tip = b.getAttribute('title'); b.removeAttribute('title'); }
   const fi = { rotl: 'rotl', rotr: 'rotr', up: 'up', down: 'down', blank: 'blank', del: 'trash' };
   $$('#sbFoot [data-pa]').forEach((b) => { if (fi[b.dataset.pa]) b.innerHTML = icon(fi[b.dataset.pa]); });
-  $('#emptyIc').innerHTML = `<svg viewBox="0 0 76 92" width="76" height="92" aria-hidden="true"><defs><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eef0f5"/></linearGradient></defs><path d="M10 2h40l24 24v58a6 6 0 0 1-6 6H10a6 6 0 0 1-6-6V8a6 6 0 0 1 6-6z" fill="url(#eg)" stroke="rgba(0,0,0,.14)"/><path d="M50 2v18a6 6 0 0 0 6 6h18" fill="#e3e6ee" stroke="rgba(0,0,0,.14)"/><rect x="14" y="40" width="40" height="4" rx="2" fill="#d1d5df"/><rect x="14" y="50" width="48" height="4" rx="2" fill="#d1d5df"/><rect x="14" y="60" width="30" height="4" rx="2" fill="#d1d5df"/><path d="M16 78c5 0 7-10 11-10s2 10 7 10 4-5 7-5 3 4 8 3" fill="none" stroke="#007aff" stroke-width="2.4" stroke-linecap="round"/><rect x="4" y="10" width="26" height="14" rx="4" fill="#ff3b30"/><text x="17" y="20.5" text-anchor="middle" font-size="9" font-weight="700" fill="#fff" font-family="-apple-system,Inter,sans-serif">PDF</text></svg>`;
-  $('#feat').innerHTML = `<span>${icon('lock')} Stays on device</span><span>${icon('offline')} Works offline</span><span>${icon('sign')} Sign and stamp</span><span>${icon('merge')} Merge and reorder</span>`;
+  $('#emptyIc').innerHTML = `<svg viewBox="0 0 64 76" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2h30l20 20v44a8 8 0 0 1-8 8H10a8 8 0 0 1-8-8V10a8 8 0 0 1 8-8z"/><path d="M40 2v12a8 8 0 0 0 8 8h12"/><path d="M16 36h32M16 46h24"/><path d="M16 62c4 0 5-7 8-7s1 7 5 7 3-4 6-4 2 3 6 2.500" stroke="var(--accent)"/></svg>`;
   $('#sbFoot [data-pa="dup"]').innerHTML = icon('dup');
   $$('#sbSeg button').forEach((b) => b.onclick = () => setSbView(b.dataset.v));
   $('#pageInd').addEventListener('click', openGoto);
@@ -6679,16 +6853,22 @@ function boot() {
   $('#recents').addEventListener('click', (e) => { const x = e.target.closest('[data-forget]'); if (x) { e.stopPropagation(); forgetRecent(x.dataset.forget); return; } const c = e.target.closest('[data-rid]'); if (c) openRecent(c.dataset.rid); });
   $('#recents').addEventListener('keydown', (e) => { const c = e.target.closest('[data-rid]'); if (c && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openRecent(c.dataset.rid); } });
   try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
-  { const tc = document.getElementById('topchrome'); const setH = () => document.documentElement.style.setProperty('--chrome-h', tc.offsetHeight + 'px'); setH(); try { new ResizeObserver(setH).observe(tc); } catch (e) { addEventListener('resize', setH); } }
-  try { localStorage.removeItem('pdfmate.glass'); } catch (e) {}
-  const mq = matchMedia('(max-width: 760px)');
-  const placeTools = () => { const t = $('#tools'); if (mq.matches) { if (t.parentElement !== document.body) document.body.appendChild(t); } else if (t.parentElement !== $('#ribbon')) $('#ribbon').appendChild(t); };
-  placeTools(); mq.addEventListener('change', placeTools);
-  const placeHist = () => { const u = $('#btnUndo'), r = $('#btnRedo'), ts = $('#tsearch'); if (mq.matches) { const p = $('.tb-right .pill'); if (u.parentElement !== p) { p.prepend(r); p.prepend(u); } if (ts.parentElement !== $('.tb-right')) $('.tb-right').prepend(ts); } else { const hp = $('.tb-hist'); if (u.parentElement !== hp) hp.append(u, r); if (ts.nextElementSibling !== hp) hp.before(ts); } };
-  placeHist(); mq.addEventListener('change', placeHist);
-  // Left group is made exactly as wide as the right group, so the gaps either side of the centred tabs match.
-  const balance = () => { const r = $('.tb-right'); document.documentElement.style.setProperty('--rw', mq.matches ? '100%' : Math.ceil(r.getBoundingClientRect().width) + 'px'); };
-  new ResizeObserver(balance).observe($('.tb-right')); addEventListener('resize', balance); balance();
+  const mq = matchMedia('(max-width: 599px)');
+  // Phones: the tool row and the options panel become bottom sheets, so they leave the page area.
+  const place = () => {
+    const t = $('#tools'), ins = $('#inspector'); if (mq.matches) { document.body.append(t, ins); toolsOff(false); } else { $('#ribbon').appendChild(t); $('.stage').insertBefore(ins, viewer); toolSheet(false); ins.style.removeProperty('--insp-y'); }
+    syncInspector(); if (innerWidth < 1024) setSidebar(false);
+  };
+  place(); mq.addEventListener('change', place);
+  { const t = $('#tools'); let y0 = 0, on = false, dy = 0; // pull the tool sheet down to close it
+    t.addEventListener('scroll', () => { t.style.touchAction = t.scrollTop > 0 ? 'pan-y' : ''; }, { passive: true });
+    t.addEventListener('pointerdown', (e) => { if (!mq.matches || t.scrollTop > 0 || e.pointerType === 'mouse') return; on = true; dy = 0; y0 = e.clientY; });
+    t.addEventListener('pointermove', (e) => { if (!on) return; dy = Math.max(0, e.clientY - y0); if (dy > 6) { t.style.transition = 'none'; t.style.transform = `translateY(${dy}px)`; } });
+    const up = () => { if (!on) return; on = false; t.style.transition = ''; if (dy > 90) toolSheet(false); else t.style.transform = ''; }; t.addEventListener('pointerup', up); t.addEventListener('pointercancel', up); }
+  // Bars step back while you read down a page on a phone, and return when you scroll up.
+  { let last = 0; viewer.addEventListener('scroll', () => { const y = viewer.scrollTop; if (Math.abs(y - last) < 12) return; document.body.classList.toggle('reading-on', mq.matches && y > last && y > 80 && S.tool === 'select' && !S.sel); last = y; }, { passive: true }); }
+  // Keep the field you are typing in above the on-screen keyboard.
+  if (window.visualViewport) { const vv = window.visualViewport; const kb = () => { const k = Math.max(0, innerHeight - vv.height - vv.offsetTop); document.documentElement.style.setProperty('--kb', (k > 80 && vv.scale < 1.05 ? k : 0) + 'px'); const f = document.activeElement; if (k > 80 && f && viewer.contains(f) && f.matches('input,textarea,select')) { const r = f.getBoundingClientRect(); const lim = vv.offsetTop + vv.height - (document.body.classList.contains('insp-on') ? inspPeek() : 0) - 16; if (r.bottom > lim) viewer.scrollTop += r.bottom - lim; else if (r.top < 60) viewer.scrollTop -= 72 - r.top; } }; vv.addEventListener('resize', kb); viewer.addEventListener('focusin', () => setTimeout(kb, 350)); }
   setTimeout(() => fsInit(), 1500);
   return restoreSession().catch((e) => console.warn(e));
 }
@@ -6699,14 +6879,14 @@ initFont().then(boot).catch((e) => { console.error(e); return boot(); }).then(()
 const isStandalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 let installEvt = null;
-function showInstall(on) { $('#btnInstall').hidden = !on; $('#eInstall').hidden = !on; }
+function showInstall(on) { $('#eInstall').hidden = !on; }
 addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvt = e; showInstall(true); });
-addEventListener('appinstalled', () => { installEvt = null; showInstall(false); toast('Meridian PDF Mate installed. It works offline.'); });
+addEventListener('appinstalled', () => { installEvt = null; showInstall(false); toast('' + APP_NAME + ' installed. It works offline.'); });
 async function doInstall() {
   if (installEvt) { installEvt.prompt(); try { await installEvt.userChoice; } catch (e) {} installEvt = null; showInstall(false); return; }
   if (isIOS) {
     sheet(`<h2>Install on iPhone or iPad</h2><p class="sub">Safari installs web apps from the Share menu.</p>
-      <ol style="margin:0 0 4px;padding-left:20px;line-height:1.9;color:var(--label-2)"><li>Tap the Share button ${icon('share', 'style="vertical-align:-3px"')} in Safari</li><li>Choose <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol>
+      <ol style="margin:0 0 4px;font-size:var(--t-15);padding-left:20px;line-height:1.9;color:var(--label-2)"><li>Tap the Share button ${icon('share', 'style="vertical-align:-3px"')} in Safari</li><li>Choose <b>Add to Home Screen</b></li><li>Tap <b>Add</b></li></ol>
       <div class="acts"><button class="btn primary" data-x>Done</button></div>`).querySelector('[data-x]').onclick = closeSheet;
     return;
   }
@@ -6714,21 +6894,20 @@ async function doInstall() {
   const steps = android ? '<li>Tap the <b>⋮</b> menu in Chrome</li><li>Tap <b>Add to Home screen</b>, then <b>Install</b></li>'
     : edge ? '<li>Click the <b>…</b> menu in Edge</li><li>Choose <b>Apps</b>, then <b>Install this site as an app</b></li>'
     : '<li>Click the <b>⋮</b> menu in Chrome</li><li>Choose <b>Cast, save, and share</b>, then <b>Install page as app</b></li>';
-  sheet(`<h2>Install Meridian PDF Mate</h2><p class="sub">Your browser did not offer the install button. You can install from its menu instead.</p>
+  sheet(`<h2>Install ${APP_NAME}</h2><p class="sub">Your browser did not offer the install button. You can install from its menu instead.</p>
     <ol style="margin:0 0 10px;padding-left:20px;line-height:1.9;color:var(--label-2)">${steps}</ol>
     <p class="sub" style="margin:0">If the menu says <b>Open in Meridian Tools for Mate</b> or another app, that app is claiming this address. Uninstall it, reload this page, then install both again.</p>
     <div class="acts"><button class="btn primary" data-x>Done</button></div>`).querySelector('[data-x]').onclick = closeSheet;
 }
-$('#btnInstall').addEventListener('click', doInstall);
 $('#eInstall').addEventListener('click', doInstall);
 if (!isStandalone()) showInstall(true);
-addEventListener('offline', () => toast('You are offline. Meridian PDF Mate keeps working.'));
+addEventListener('offline', () => toast('You are offline. ' + APP_NAME + ' keeps working.'));
 
 if ('serviceWorker' in navigator && window.isSecureContext) {
   const firstInstall = !navigator.serviceWorker.controller;
   navigator.serviceWorker.register('sw.js').then((reg) => {
     if (firstInstall) navigator.serviceWorker.ready.then(() => { toast('Ready to work offline'); });
-    reg.addEventListener('updatefound', () => { const w = reg.installing; if (w && !firstInstall) w.addEventListener('statechange', () => { if (w.state === 'activated' && !skipUnloadPrompt) toast('A new version is ready. Tap i, then Update, to switch to it now.', { ms: 6000 }); }); });
+    reg.addEventListener('updatefound', () => { const w = reg.installing; if (w && !firstInstall) w.addEventListener('statechange', () => { if (w.state === 'activated' && !skipUnloadPrompt) toast('A new version is ready. Open More, then Settings and help, then Check for updates.', { ms: 6000 }); }); });
   }).catch((e) => console.warn('SW', e));
 }
 // Files opened from the OS (installed desktop app: Open with PDF Mate)
