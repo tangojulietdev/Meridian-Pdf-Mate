@@ -2,13 +2,6 @@
 
 Offline PDF editor by Tango Juliet Dev. Fill, sign, stamp and mark up PDFs, then merge, reorder, rotate or delete pages. Installable PWA. Files are processed on the device and never uploaded.
 
-## Interface (4.0)
-
-- Five everyday groups (Fill, Sign, Stamp, Markup, Pages) and More for the rest. Tool options open in a panel beside the page, or in a pull-up sheet on phones.
-- All colours, sizes, spacing and motion are CSS variables at the top of `index.html`. Themes: Light, Dark, Auto and Night Bridge (screen only, never in saved or printed files).
-- To rename the app: change `APP_NAME` in `app.js`, then the name in `manifest.webmanifest` and the title and description in `index.html`.
-- For each release: raise `VERSION` in `app.js`, `version.json`, the cache name in `sw.js`, and the `?v=` numbers of changed files.
-
 ## Features
 
 - Open PDFs (password-protected too), photos as pages, or blank pages. Merge several files into one.
