@@ -1,10 +1,10 @@
 // Meridian PDF Mate service worker: full offline precache, share target, file opening.
-const VERSION = 'meridian-pdf-mate-v61';
+const VERSION = 'meridian-pdf-mate-v62';
 const SHARE = 'meridian-pdf-mate-share';
 const ASSETS = [
 "./",
 "index.html",
-"app.js?v=43",
+"app.js?v=44",
 "design.js?v=10",
 "sign.js?v=2",
 "vendor/forge.min.js?v=1",

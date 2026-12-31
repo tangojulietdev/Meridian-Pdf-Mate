@@ -1110,94 +1110,6 @@ svg.ov .marq{fill:color-mix(in srgb,var(--accent) 12%,transparent);stroke:var(--
 .xtip{position:fixed;z-index:400;left:0;top:0;max-width:280px;padding:6px 10px;border-radius:8px;background:rgba(30,30,32,.95);color:#f5f5f7;font:500 12px/1.4 var(--font);letter-spacing:.01em;box-shadow:0 4px 14px rgba(0,0,0,.25);pointer-events:none;opacity:0;transform:translateY(-2px);transition:opacity .12s,transform .12s;text-align:center}.xtip.on{opacity:1;transform:none}
 [data-tip]:hover::after{display:none!important;content:none!important}
 @media (hover:none){.xtip{display:none}}
-/* ===== 4.1: visual polish. Colour, depth and icon tint only: nothing here moves a control. Delete this block to get the 3.28 look back. ===== */
-:root{
-  --win:#f7f8fb;--canvas:#e6eaf1;--label:#17202e;--label-2:#465063;--label-3:#667085;
-  --sep:rgba(23,32,46,.08);--sep-strong:rgba(23,32,46,.13);--hair:rgba(23,32,46,.10);
-  --fill:rgba(40,60,100,.05);--fill-2:rgba(40,60,100,.085);--fill-hover:rgba(40,60,100,.07);
-  --accent:#1769e0;--accent-soft:rgba(23,105,224,.11);
-  --mat:rgba(248,250,253,.80);--mat-strong:rgba(253,254,255,.90);--sheen:none;
-  --glass-shadow:0 0 0 .5px rgba(23,32,46,.09),0 18px 48px -12px rgba(24,44,84,.26),0 4px 12px -4px rgba(24,44,84,.10);
-  --c-view:#1769e0;--c-comment:#c77700;--c-draw:#8a3ffc;--c-edit:#0a8f88;--c-forms:#4b57d6;--c-fill:#0b72c9;--c-pages:#23864a;--c-design:#d0357f;--c-tools:#5b6b84;
-}
-:root[data-theme="dark"]{
-  --win:#171b22;--canvas:#0d1015;--label:#eef2f8;--label-2:#bcc6d6;--label-3:#8f9bae;--control:#333b48;
-  --sep:rgba(200,215,240,.09);--sep-strong:rgba(200,215,240,.14);--hair:rgba(0,0,0,.5);
-  --fill:rgba(170,195,235,.07);--fill-2:rgba(170,195,235,.12);--fill-hover:rgba(170,195,235,.10);
-  --accent:#4d95ff;--accent-soft:rgba(77,149,255,.18);
-  --mat:rgba(24,28,36,.84);--mat-strong:rgba(30,35,45,.93);--sheen:none;--rim-top:rgba(200,220,255,.09);--rim-side:rgba(200,220,255,.05);
-  --glass-shadow:0 0 0 .5px rgba(200,215,240,.12),0 20px 52px -10px rgba(0,0,0,.72),0 4px 14px -4px rgba(0,0,0,.5);
-  --c-view:#5b9dff;--c-comment:#ffb340;--c-draw:#b98aff;--c-edit:#45cfc5;--c-forms:#929bff;--c-fill:#56b1ff;--c-pages:#5fd08a;--c-design:#ff7db5;--c-tools:#a9b6cb;
-}
-/* each group has its own quiet colour, so the row below says where you are */
-[data-cat="view"]{--c:var(--c-view)}[data-cat="comment"]{--c:var(--c-comment)}[data-cat="draw"]{--c:var(--c-draw)}[data-cat="edit"]{--c:var(--c-edit)}[data-cat="forms"]{--c:var(--c-forms)}[data-cat="fill"]{--c:var(--c-fill)}[data-cat="pages"]{--c:var(--c-pages)}[data-cat="design"]{--c:var(--c-design)}[data-cat="tools"]{--c:var(--c-tools)}
-.tools .tool:not([aria-pressed="true"]):not(.catsw)>svg.i:first-child{color:var(--c)}
-.tools .tool:not([aria-pressed="true"]):hover{background:color-mix(in srgb,var(--c) 11%,transparent)}
-.cat[aria-selected="true"]{color:color-mix(in srgb,var(--c) 78%,var(--label))}
-.cat[aria-selected="true"] svg.i{color:var(--c)}
-.tools .catsw{color:var(--c)}
-svg.i{stroke-width:1.65}
-/* top bars */
-.topchrome{box-shadow:inset 0 -.5px 0 var(--sep-strong),0 10px 30px -22px rgba(24,44,84,.55)}
-.topchrome .toolbar,.topchrome .ribbon{border-bottom-color:var(--sep)}
-.topchrome .pill,.topchrome .cats,.topchrome .tbtn.solo,.tb-left .tsearch:not(.open){background:var(--fill)!important;box-shadow:none!important}
-.topchrome .cat[aria-selected="true"],.topchrome .dtab.on{background:var(--control)!important;box-shadow:0 0 0 .5px var(--sep),0 2px 6px -1px rgba(24,44,84,.18)!important}
-.topchrome .dtab.on::after{left:12px;right:12px;height:2.5px;border-radius:3px 3px 0 0;background:var(--accent)}
-.docname input{letter-spacing:-.012em}
-/* the one strong button, and the tool in use */
-.tbtn.primary,.btn.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--accent) 90%,#fff),var(--accent))!important;box-shadow:0 1px 2px rgba(10,40,100,.22),0 6px 16px -6px color-mix(in srgb,var(--accent) 62%,transparent)!important}
-.tbtn.primary:hover,.btn.primary:hover{filter:brightness(1.05)}
-.tool[aria-pressed="true"],.ribbon .tool[aria-pressed="true"]{background:var(--accent)!important;box-shadow:0 4px 12px -5px color-mix(in srgb,var(--accent) 70%,transparent)!important}
-.viewdock .vd-tool[aria-pressed="true"]{box-shadow:0 3px 8px -3px color-mix(in srgb,var(--accent) 70%,transparent)}
-/* desk and paper */
-.viewer{background:linear-gradient(180deg,color-mix(in srgb,var(--canvas) 82%,#fff),var(--canvas) 460px)}
-:root[data-theme="dark"] .viewer{background:linear-gradient(180deg,#151a22,var(--canvas) 460px)}
-.page{border-radius:2px;box-shadow:0 0 0 .5px rgba(23,32,46,.07),0 1px 3px rgba(24,44,84,.08),0 22px 48px -22px rgba(24,44,84,.38)}
-:root[data-theme="dark"] .page{box-shadow:0 0 0 .5px rgba(200,215,240,.08),0 24px 54px -18px rgba(0,0,0,.85)}
-/* thumbnails */
-.thumb{border-radius:12px;transition:background-color .18s var(--ease)}
-.thumb .tw{border-radius:5px;box-shadow:0 0 0 .5px rgba(23,32,46,.10),0 6px 14px -7px rgba(24,44,84,.34);transition:transform .22s var(--ease),box-shadow .22s var(--ease)}
-.thumb:hover .tw{transform:translateY(-1px)}
-.thumb.current .tw{box-shadow:0 0 0 2.5px var(--win),0 0 0 5px var(--accent),0 10px 20px -8px rgba(24,44,84,.4)}
-.sb-title{letter-spacing:.02em;text-transform:none;font-size:12px;font-weight:600}
-#btnSelPages{color:var(--accent)}
-/* floating surfaces */
-.sheet{border-radius:22px;padding:24px}.menu{border-radius:15px;padding:6px}.menu button{border-radius:9px;padding:8px 10px}
-.menu button>svg.i{color:var(--accent)}.menu button:hover>svg.i,.menu button:focus-visible>svg.i{color:inherit}
-.sheet h2{font-size:19px;letter-spacing:-.018em}
-.scrim{background:rgba(20,30,52,.30)}
-.inp{border-radius:10px}.seg{border-radius:10px}.seg button{border-radius:8px}
-.viewdock{height:40px;border-radius:14px;padding:4px}.viewdock .tbtn,.viewdock .zoomlbl,.viewdock .pageind{border-radius:10px}
-.fmtpanel,.cmp-panel{border-radius:18px}
-/* start screen */
-.empty{background:radial-gradient(720px 420px at 50% 34%,color-mix(in srgb,var(--accent) 15%,transparent),transparent 72%)}
-.empty-card{padding:44px 36px 34px;border-radius:28px}
-.empty-ic{filter:drop-shadow(0 14px 20px rgba(24,60,130,.22))}
-.brandline{letter-spacing:.02em;text-transform:none;font-size:13.5px;font-weight:600}
-.empty h1{font-size:30px;letter-spacing:-.028em;margin-bottom:8px}
-.empty p{font-size:15px;line-height:1.5}
-.empty .acts{gap:10px}
-.empty .acts .btn{height:42px;padding:0 17px;border-radius:13px;gap:8px}
-.empty .acts .btn:not(.primary){background:var(--control);box-shadow:0 0 0 .5px var(--sep-strong),0 2px 6px -2px rgba(24,44,84,.14)}
-.empty .acts .btn:not(.primary):hover{box-shadow:0 0 0 .5px var(--sep-strong),0 8px 18px -8px rgba(24,44,84,.34);transform:translateY(-1px)}
-.empty .acts .btn>svg.i{width:18px;height:18px}
-#eMerge>svg,#eSplit>svg{color:var(--c-edit)}#ePhotos>svg,#eScan>svg{color:var(--c-comment)}#eBlank>svg{color:var(--c-pages)}#eDesign>svg{color:var(--c-design)}#eNotes>svg{color:var(--c-draw)}
-.feat{margin-top:26px;padding-top:18px;border-top:.5px solid var(--sep);color:var(--label-3)}
-.rc{border-radius:14px}.rc-th{border-radius:9px;box-shadow:0 0 0 .5px rgba(23,32,46,.10),0 8px 18px -10px rgba(24,44,84,.4);transition:transform .2s var(--ease)}.rc:hover .rc-th{transform:translateY(-2px)}
-.rc-h{letter-spacing:0;text-transform:none;font-size:14px;font-weight:650;color:var(--label)}
-@media (max-width:760px){
-  .empty-card{padding:28px 18px 22px;border-radius:24px}.empty h1{font-size:25px}
-  .tools .tool.catsw{background:color-mix(in srgb,var(--c) 13%,transparent);border-radius:999px;margin-right:2px}
-  /* the sidebar and search buttons used to sit on top of each other */
-  .toolbar{padding-left:10px;padding-right:10px;column-gap:4px}
-  .toolbar .tb-left{flex:1 1 0;min-width:32px}
-  .toolbar .tb-left #btnSidebar{width:32px;min-width:32px;flex:none}
-  .toolbar .tb-right{flex:none;gap:5px}
-  .toolbar .tb-right .tsearch:not(.open){width:32px;min-width:32px;flex:none;margin:0}
-  .toolbar .tb-right .pill{flex:none;padding-left:3px;padding-right:3px;gap:0}
-  .toolbar .tb-right .pill .tbtn{width:clamp(22px,calc((100vw - 166px)/7),32px);min-width:0;flex:none;padding:0}
-  .toolbar .tb-right .tbtn.primary{flex:none;width:42px;min-width:42px;padding:0}
-}
 </style>
 <link rel="stylesheet" href="vendor/xfa_layer.css">
 <style>.formlayer .xfaLayer input,.formlayer .xfaLayer select,.formlayer .xfaLayer textarea,.formlayer .xfaLayer button,.formlayer .xfaLayer a{pointer-events:auto}.formlayer .xfaLayer{background:#fff}</style>
@@ -1335,6 +1247,6 @@ svg.i{stroke-width:1.65}
 <input type="file" id="fileAdd" accept="application/pdf,.pdf,image/*" multiple hidden>
 <div id="layer"></div>
 <script src="vendor/pdf-lib.min.js"></script>
-<script type="module" src="app.js?v=43"></script>
+<script type="module" src="app.js?v=44"></script>
 </body>
 </html>
